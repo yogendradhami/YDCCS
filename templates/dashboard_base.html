@@ -37,11 +37,15 @@
             <a href="/dashboard/">
                 <span>Dashboard</span>
             </a>
-            <a href="/dashboard/careers/">
-
+            <a href="{% url 'careers_list' %}" data-notification-area="careers">
                 <span>Careers</span>
-
-
+                <span
+                    class="side-badge"
+                    data-notification-area-badge="careers"
+                    aria-label="{{ notification_counts.careers|default:0 }} unread career notifications"
+                    title="{{ notification_counts.careers|default:0 }} unread career notifications"
+                    {% if not notification_counts.careers %}hidden{% endif %}
+                >{{ notification_counts.careers|default:0 }}</span>
             </a>
 
             {% if request.user.is_superuser or perms.security.view_security_center %}

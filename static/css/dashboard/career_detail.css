@@ -70,6 +70,7 @@
 .career-review-page .career-status.status-interview { background: #fbf0e5; color: #9c6130; }
 .career-review-page .career-status.status-hired { background: #e6f2ec; color: #28694f; }
 .career-review-page .career-status.status-rejected { background: #faeae7; color: #a0443a; }
+.career-review-page .career-status.status-no_vacancy { background: #f1eaf4; color: #694d73; }
 .career-review-layout { display: grid; grid-template-columns: minmax(245px, 310px) minmax(0, 1fr); align-items: start; gap: 14px; }
 .career-dossier { min-width: 0; border: 1px solid #dce5e4; border-radius: 6px; background: #fff; }
 .career-dossier-section { padding: 16px; border-bottom: 1px solid #e8eeee; }

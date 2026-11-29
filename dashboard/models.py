@@ -341,6 +341,7 @@ class CareerApplication(models.Model):
         ("interview", "Interview"),
         ("hired", "Hired"),
         ("rejected", "Rejected"),
+        ("no_vacancy", "No vacancy available"),
     ]
 
     position = models.CharField(

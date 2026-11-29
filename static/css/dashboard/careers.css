@@ -55,7 +55,7 @@
 .careers-toolbar h2 { margin: 4px 0 0; color: #203639; font-size: 18px; }
 .careers-toolbar p { max-width: 700px; margin: 5px 0 0; color: #68797b; font-size: 11px; line-height: 1.5; }
 .careers-toolbar-actions { display: flex; flex: 0 0 auto; gap: 7px; }
-.careers-stage-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+.careers-stage-grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; }
 .careers-stage { min-width: 0; padding: 12px 13px; border: 1px solid #dce5e4; border-top: 2px solid #8da7a2; background: #fff; }
 .careers-stage span { display: block; overflow: hidden; color: #68797b; font-size: 9px; font-weight: 900; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
 .careers-stage strong { display: block; margin-top: 7px; color: #203639; font-size: 21px; line-height: 1; }
@@ -67,6 +67,7 @@
 .careers-stage.hired { border-top-color: #27765f; }
 .careers-stage.rejected { border-top-color: #b94d42; }
 .careers-stage.rejected strong { color: #a53d33; }
+.careers-stage.no-vacancy { border-top-color: #86658f; }
 .careers-register { padding: 17px; }
 .careers-register-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 12px; }
 .careers-register-heading h2 { margin: 3px 0 0; color: #203639; font-size: 15px; }
@@ -98,6 +99,7 @@
 .career-status.status-interview { background: #fbf0e5; color: #9c6130; }
 .career-status.status-hired { background: #e6f2ec; color: #28694f; }
 .career-status.status-rejected { background: #faeae7; color: #a0443a; }
+.career-status.status-no_vacancy { background: #f1eaf4; color: #694d73; }
 .career-row-actions { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .career-row-actions .workspace-button { min-height: 29px; padding: 5px 8px; font-size: 9px; }
 .career-document-link { color: #176b63; font-size: 9px; font-weight: 800; text-decoration: none; }

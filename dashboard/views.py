@@ -35,6 +35,9 @@ import requests
 from django.http import StreamingHttpResponse
 import mimetypes
 from urllib.parse import quote as urlquote, urlencode
+import cloudinary.api as cloudinary_api
+from cloudinary.exceptions import Error as CloudinaryError
+from cloudinary.utils import private_download_url
 from django.db.models import Avg, Count, DecimalField, ExpressionWrapper, F, Max, Q, Sum
 from django.core.paginator import Paginator
 from django.db.models.functions import TruncDate, TruncMonth
@@ -512,7 +515,13 @@ def career_detail(request, application_id):
         # Send status update email to applicant and record it in EmailLog
         logger = logging.getLogger(__name__)
         try:
-            subject = f"YD Commercial Cleaning — Application Update: {application.get_position_display()}"
+            subject_detail = application.get_position_display()
+            if application.status == "no_vacancy":
+                subject_detail = application.get_status_display()
+            subject = (
+                "YD Commercial Cleaning — Application Update: "
+                f"{subject_detail}"
+            )
             context = {"application": application, "admin_notes": admin_notes}
             text = render_to_string("emails/application_update.txt", context)
             html = render_to_string("emails/application_update.html", context)
@@ -549,82 +558,105 @@ def career_detail(request, application_id):
     return render(request, "dashboard/career_detail.html", {"application": application})
 
 
+def _resume_stream_response(application, *, attachment):
+    cloudinary_settings = settings.CLOUDINARY_STORAGE
+    public_id = application.resume.name
+
+    try:
+        resource = cloudinary_api.resource(
+            public_id,
+            resource_type="image",
+            type="upload",
+            cloud_name=cloudinary_settings["CLOUD_NAME"],
+            api_key=cloudinary_settings["API_KEY"],
+            api_secret=cloudinary_settings["API_SECRET"],
+        )
+        file_format = resource["format"]
+        signed_url = private_download_url(
+            public_id,
+            file_format,
+            resource_type="image",
+            type="upload",
+            secure=True,
+            cloud_name=cloudinary_settings["CLOUD_NAME"],
+            api_key=cloudinary_settings["API_KEY"],
+            api_secret=cloudinary_settings["API_SECRET"],
+        )
+        upstream = requests.get(signed_url, stream=True, timeout=10)
+        upstream.raise_for_status()
+    except (CloudinaryError, KeyError, requests.RequestException, ValueError):
+        logger.exception(
+            "Could not retrieve Cloudinary resume for application %s.",
+            application.pk,
+        )
+        return HttpResponse(
+            "The resume is temporarily unavailable. Please try again later.",
+            status=502,
+            content_type="text/plain",
+        )
+
+    filename = application.resume.name.rsplit("/", 1)[-1]
+    if "." not in filename:
+        filename = f"{filename}.{file_format}"
+    upstream_content_type = (
+        upstream.headers.get("Content-Type", "").split(";", 1)[0].strip()
+    )
+    guessed_content_type = mimetypes.guess_type(filename)[0]
+    content_type = (
+        guessed_content_type
+        if upstream_content_type in {"", "application/octet-stream"}
+        and guessed_content_type
+        else upstream_content_type or "application/octet-stream"
+    )
+    if not attachment and not (
+        content_type.startswith("application/pdf")
+        or content_type.startswith("image/")
+    ):
+        upstream.close()
+        return HttpResponse(
+            "This resume type cannot be previewed. Use Download resume instead.",
+            status=415,
+            content_type="text/plain",
+        )
+
+    def content_chunks():
+        try:
+            for chunk in upstream.iter_content(chunk_size=8192):
+                if chunk:
+                    yield chunk
+        finally:
+            upstream.close()
+
+    response = StreamingHttpResponse(content_chunks(), content_type=content_type)
+    content_length = upstream.headers.get("Content-Length")
+    if content_length:
+        response["Content-Length"] = content_length
+    disposition = "attachment" if attachment else "inline"
+    response["Content-Disposition"] = (
+        f'{disposition}; filename="{urlquote(filename)}"'
+    )
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
 @admin_required
 def download_resume(request, application_id):
-    """Proxy download for resume to ensure proper headers and filename.
-
-    Streams the file from the storage URL and returns a download response
-    with a sensible filename so Cloudinary URL quirks don't break downloads.
-    """
+    """Stream a resume using Cloudinary's signed download endpoint."""
     application = get_object_or_404(CareerApplication, id=application_id)
     if not application.resume:
         return redirect("career_detail", application_id=application.id)
 
-    file_url = application.resume.url
-
-    # Derive filename from stored name if possible
-    filename = getattr(application.resume, 'name', None) or f"resume-{application.id}"
-    # Ensure we have a filename only, not a full path
-    filename = filename.split('/')[-1]
-    # If filename has no extension, try to infer from content-type later
-    try:
-        r = requests.get(file_url, stream=True, timeout=10)
-        r.raise_for_status()
-    except Exception:
-        # If proxying fails, fall back to redirecting the browser to the
-        # direct storage URL (Cloudinary). This avoids silently returning
-        # the detail page and lets the browser attempt the download/preview.
-        return redirect(file_url)
-
-    content_type = r.headers.get('Content-Type') or mimetypes.guess_type(filename)[0] or 'application/octet-stream'
-
-    # If filename missing extension, try to append based on content type
-    if '.' not in filename:
-        ext = mimetypes.guess_extension(content_type) or ''
-        if ext:
-            filename = filename + ext
-
-    response = StreamingHttpResponse(r.iter_content(chunk_size=8192), content_type=content_type)
-    response['Content-Length'] = r.headers.get('Content-Length', '')
-    response['Content-Disposition'] = f'attachment; filename="{urlquote(filename)}"'
-    return response
+    return _resume_stream_response(application, attachment=True)
 
 
 @admin_required
 def preview_resume(request, application_id):
-    """Stream the resume for inline preview (PDFs/images) when possible.
-
-    If proxying fails, redirect to the storage URL so the browser can attempt
-    to render the file directly.
-    """
+    """Stream PDFs and images inline using Cloudinary's signed download endpoint."""
     application = get_object_or_404(CareerApplication, id=application_id)
     if not application.resume:
         return redirect("career_detail", application_id=application.id)
 
-    file_url = application.resume.url
-    filename = getattr(application.resume, 'name', None) or f"resume-{application.id}"
-    filename = filename.split('/')[-1]
-
-    try:
-        r = requests.get(file_url, stream=True, timeout=10)
-        r.raise_for_status()
-    except Exception:
-        return redirect(file_url)
-
-    content_type = r.headers.get('Content-Type') or mimetypes.guess_type(filename)[0] or 'application/octet-stream'
-
-    # For preview, prefer inline disposition so browsers render PDFs/images
-    disposition = 'inline'
-
-    # If content-type is not previewable, fall back to attachment
-    previewable = content_type.startswith('application/pdf') or content_type.startswith('image/')
-    if not previewable:
-        disposition = 'attachment'
-
-    response = StreamingHttpResponse(r.iter_content(chunk_size=8192), content_type=content_type)
-    response['Content-Length'] = r.headers.get('Content-Length', '')
-    response['Content-Disposition'] = f'{disposition}; filename="{urlquote(filename)}"'
-    return response
+    return _resume_stream_response(application, attachment=False)
 
 
 @login_required

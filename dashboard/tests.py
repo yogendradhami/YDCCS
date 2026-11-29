@@ -1,4 +1,4 @@
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from datetime import date, datetime, time, timedelta
 
 from django.contrib.messages import get_messages
@@ -21,6 +21,7 @@ from rosters.models import Roster
 from quotes.models import QuoteRequest
 from quotes.models import QuoteImage
 from invoices.models import Invoice
+from notifications.models import Notification
 
 
 class DashboardLoginLayoutTests(TestCase):
@@ -157,6 +158,17 @@ class CareerEmailTests(TestCase):
 		mail.outbox.clear()
 
 	def test_application_submission_sends_email(self):
+		superuser = get_user_model().objects.create_superuser(
+			"career-admin",
+			"career-admin@example.com",
+			"test-password",
+		)
+		staff_user = get_user_model().objects.create_user(
+			"career-staff",
+			"career-staff@example.com",
+			"test-password",
+			is_staff=True,
+		)
 		data = {
 			"full_name": "Test Applicant",
 			"email": "applicant@example.com",
@@ -181,6 +193,22 @@ class CareerEmailTests(TestCase):
 
 		app = CareerApplication.objects.filter(email="applicant@example.com").first()
 		self.assertIsNotNone(app)
+		self.assertEqual(
+			Notification.objects.filter(user__in=[superuser, staff_user]).count(),
+			2,
+		)
+
+		self.client.force_login(superuser)
+		dashboard_response = self.client.get(reverse("careers_list"))
+		self.assertEqual(dashboard_response.context["notification_counts"]["careers"], 1)
+		self.assertContains(
+			dashboard_response,
+			'data-notification-area-badge="careers"',
+		)
+		read_response = self.client.post(
+			reverse("mark_notification_area_read", kwargs={"area": "careers"})
+		)
+		self.assertEqual(read_response.json()["updated"], 1)
 
 	def test_admin_update_sends_email(self):
 		app = CareerApplication.objects.create(full_name="Jane Doe", email="jane@example.com")
@@ -203,6 +231,109 @@ class CareerEmailTests(TestCase):
 		self.assertIn("Application Update", last.subject)
 		app.refresh_from_db()
 		self.assertEqual(app.status, "reviewing")
+
+	def test_no_vacancy_status_sends_status_specific_email(self):
+		app = CareerApplication.objects.create(
+			full_name="Jane Doe",
+			email="jane@example.com",
+		)
+		admin = get_user_model().objects.create_superuser(
+			"career-status-admin",
+			"career-status-admin@example.com",
+			"test-password",
+		)
+		self.client.force_login(admin)
+
+		response = self.client.post(
+			reverse("career_detail", args=[app.id]),
+			{"status": "no_vacancy", "admin_notes": ""},
+		)
+
+		self.assertEqual(response.status_code, 302)
+		app.refresh_from_db()
+		self.assertEqual(app.status, "no_vacancy")
+		self.assertIn("No vacancy available", mail.outbox[-1].subject)
+		self.assertIn("no vacancies available", mail.outbox[-1].body)
+
+
+@override_settings(
+	CLOUDINARY_STORAGE={
+		"CLOUD_NAME": "test-cloud",
+		"API_KEY": "test-key",
+		"API_SECRET": "test-secret",
+	},
+)
+class CareerResumeDeliveryTests(TestCase):
+	def setUp(self):
+		admin = get_user_model().objects.create_superuser(
+			"resume-admin",
+			"resume-admin@example.com",
+			"test-password",
+		)
+		self.client.force_login(admin)
+		self.application = CareerApplication.objects.create(
+			full_name="Resume Applicant",
+			email="resume@example.com",
+			resume="careers/resumes/sample-resume",
+		)
+
+	def _mock_upstream(self):
+		upstream = Mock()
+		upstream.headers = {
+			"Content-Type": "application/octet-stream",
+			"Content-Length": "8",
+		}
+		upstream.iter_content.return_value = [b"%PDF-1.4"]
+		return upstream
+
+	def test_download_uses_signed_cloudinary_file_and_attachment_headers(self):
+		upstream = self._mock_upstream()
+		with (
+			patch(
+				"dashboard.views.cloudinary_api.resource",
+				return_value={"format": "pdf"},
+			) as resource_lookup,
+			patch(
+				"dashboard.views.private_download_url",
+				return_value="https://cloudinary.test/signed-download",
+			) as signed_download,
+			patch("dashboard.views.requests.get", return_value=upstream),
+		):
+			response = self.client.get(
+				reverse("career_resume_download", args=[self.application.pk])
+			)
+
+		self.assertEqual(response.status_code, 200)
+		self.assertEqual(response["Content-Type"], "application/pdf")
+		self.assertIn(
+			'attachment; filename="sample-resume.pdf"',
+			response["Content-Disposition"],
+		)
+		self.assertEqual(b"".join(response.streaming_content), b"%PDF-1.4")
+		resource_lookup.assert_called_once()
+		signed_download.assert_called_once()
+
+	def test_preview_returns_pdf_inline(self):
+		upstream = self._mock_upstream()
+		with (
+			patch(
+				"dashboard.views.cloudinary_api.resource",
+				return_value={"format": "pdf"},
+			),
+			patch(
+				"dashboard.views.private_download_url",
+				return_value="https://cloudinary.test/signed-download",
+			),
+			patch("dashboard.views.requests.get", return_value=upstream),
+		):
+			response = self.client.get(
+				reverse("career_resume_preview", args=[self.application.pk])
+			)
+
+		self.assertEqual(response.status_code, 200)
+		self.assertEqual(response["Content-Type"], "application/pdf")
+		self.assertIn("inline;", response["Content-Disposition"])
+		self.assertEqual(b"".join(response.streaming_content), b"%PDF-1.4")
 
 
 class BookingCalendarDeletionTests(TestCase):

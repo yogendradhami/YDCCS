@@ -11,6 +11,7 @@ from .models import Notification
 
 
 NOTIFICATION_AREAS = {
+    "careers": "/dashboard/careers/",
     "supply_requests": "/dashboard/supply-requests/",
     "inventory_transactions": "/dashboard/inventory-transactions/",
     "goods_received": "/dashboard/goods-received/",

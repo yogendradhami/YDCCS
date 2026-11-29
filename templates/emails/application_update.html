@@ -5,7 +5,11 @@
 {% endblock %}
 
 {% block preheader %}
-    There has been an update to your application with YD Commercial Cleaning Services.
+    {% if application.status == "no_vacancy" %}
+        There are currently no vacancies available for this role.
+    {% else %}
+        There has been an update to your application with YD Commercial Cleaning Services.
+    {% endif %}
 {% endblock %}
 
 {% block eyebrow %}
@@ -80,8 +84,13 @@
         line-height:25px;
     "
 >
-    We wanted to let you know that there has been an update
-    to the status of your application.
+    {% if application.status == "no_vacancy" %}
+        We are sorry, but there are currently no vacancies available for this role.
+        Thank you for taking the time to apply and share your experience with us.
+    {% else %}
+        We wanted to let you know that there has been an update
+        to the status of your application.
+    {% endif %}
 </p>
 
 
@@ -208,6 +217,30 @@
      NEXT STEPS
 ========================================================= -->
 
+{% if application.status == "no_vacancy" %}
+<h2
+    style="
+        margin:0 0 14px 0;
+        color:#14211d;
+        font-size:18px;
+        line-height:26px;
+        font-weight:700;
+    "
+>
+    Thank you for your interest
+</h2>
+<p
+    style="
+        margin:0 0 24px 0;
+        color:#5f6f68;
+        font-size:14px;
+        line-height:23px;
+    "
+>
+    We are unable to progress your application at this time because no vacancy
+    is available. We appreciate your interest in YD Commercial Cleaning Services.
+</p>
+{% else %}
 <h2
     style="
         margin:0 0 14px 0;
@@ -296,6 +329,7 @@
     </tr>
 
 </table>
+{% endif %}
 
 
 <!-- =========================================================

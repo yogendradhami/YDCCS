@@ -2,17 +2,21 @@ Hello {{ application.full_name }},
 
 Thank you for your application for the position of {{ application.get_position_display }}.
 
-We wanted to let you know that the status of your application has been updated to: {{ application.get_status_display }}.
+{% if application.status == "no_vacancy" %}We are sorry, but there are currently no vacancies available for this role. Thank you for taking the time to apply and share your experience with us.
+{% else %}We wanted to let you know that the status of your application has been updated to: {{ application.get_status_display }}.
+{% endif %}
 
 {% if admin_notes %}Message from our recruitment team:
 
 {{ admin_notes }}
 
 {% endif %}
-What happens next:
+{% if application.status == "no_vacancy" %}We are unable to progress your application at this time because no vacancy is available. We appreciate your interest in YD Commercial Cleaning Services.
+{% else %}What happens next:
 
 - If your status indicates further review or an interview, our team will contact you with proposed times and next steps.
 - If no further action is required at this stage, we will keep your details on file for future opportunities.
+{% endif %}
 
 If you have any questions, please reply to this email or visit https://www.ydcleaning.com.au/contact/.
 

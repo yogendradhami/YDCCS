@@ -86,6 +86,7 @@ from bookings.models import Booking
 from bookings.services import create_booking
 from customers.services import resolve_customer
 from notifications.models import Notification
+from notifications.utils import notify_admins
 from .models import TestimonialVideo
 from .why_choose_data import WHY_CHOOSE_PAGE_CONFIG
 from .service_faq_data import get_service_faqs
@@ -2951,19 +2952,12 @@ def careers(request):
         if form.is_valid():
             application = form.save()
 
-            User = get_user_model()
-            admin_user = User.objects.filter(is_superuser=True).first()
-            if admin_user:
-                try:
-                    Notification.objects.create(
-                        user=admin_user,
-                        title=f"New career application: {application.full_name}",
-                        message=f"Applicant {application.full_name} submitted an application.",
-                        notification_type="system",
-                        link="/dashboard/careers/",
-                    )
-                except Exception:
-                    pass
+            notify_admins(
+                title=f"New career application: {application.full_name}",
+                message=f"Applicant {application.full_name} submitted an application.",
+                notification_type="system",
+                link=reverse("careers_list"),
+            )
 
             # Send templated confirmation email
             try:
