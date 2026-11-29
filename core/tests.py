@@ -703,6 +703,27 @@ class SmokeTest(TestCase):
         body = resp.content.decode("utf-8")
         self.assertIn("Commercial Cleaning", body)
 
+    def test_base_service_urls_redirect_to_adelaide_canonical(self):
+        service_slugs = (
+            "bathroom-cleaning",
+            "carpet-cleaning",
+            "exit-cleaning",
+            "window-cleaning",
+            "inspection-cleaning",
+            "house-cleaning",
+        )
+        for service_slug in service_slugs:
+            with self.subTest(service_slug=service_slug):
+                response = self.client.get(
+                    f"/services/{service_slug}/",
+                    follow=False,
+                )
+                self.assertEqual(response.status_code, 301)
+                self.assertEqual(
+                    response["Location"],
+                    f"/services/{service_slug}-adelaide/",
+                )
+
     def test_legacy_service_location_urls_redirect_to_adelaide_canonical(self):
         legacy_cases = [
             ("/services/carpet-steam-cleaning-glenelg/", "/services/carpet-steam-cleaning-adelaide-glenelg/"),
