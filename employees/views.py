@@ -31,8 +31,6 @@ from django.core.files.storage import default_storage
 from django.core.files.uploadedfile import UploadedFile
 from django.db import DatabaseError, transaction
 from django.http import FileResponse, HttpResponse, JsonResponse
-from google_auth_oauthlib.flow import Flow
-
 from .models import (
     Employee,
     EmployeeGoogleAccount,
@@ -275,37 +273,8 @@ def _store_job_photo_files(images, booking_id):
 
 
 def get_employee_google_flow():
-    flow = Flow.from_client_config(
-        {
-            "web": {
-                "client_id": settings.GOOGLE_CLIENT_ID,
-                "client_secret": settings.GOOGLE_CLIENT_SECRET,
-                "auth_uri": "https://accounts.google.com/o/oauth2/auth",
-                "token_uri": "https://oauth2.googleapis.com/token",
-                "redirect_uris": [
-                    settings.GOOGLE_EMPLOYEE_REDIRECT_URI,
-                ],
-            }
-        },
-        scopes=EMPLOYEE_GOOGLE_SCOPES,
-    )
+    from google_auth_oauthlib.flow import Flow
 
-    flow.redirect_uri = settings.GOOGLE_EMPLOYEE_REDIRECT_URI
-
-    return flow
-
-
-from .profile_forms import (
-    EmployeePasswordForm,
-    EmployeeProfileForm,
-)
-
-EMPLOYEE_GOOGLE_SCOPES = [
-    "https://www.googleapis.com/auth/calendar",
-]
-
-
-def get_employee_google_flow():
     flow = Flow.from_client_config(
         {
             "web": {
@@ -330,22 +299,7 @@ def get_employee_google_flow():
 def employee_google_connect(request):
     employee = get_object_or_404(Employee, user=request.user)
 
-    flow = Flow.from_client_config(
-        {
-            "web": {
-                "client_id": settings.GOOGLE_CLIENT_ID,
-                "client_secret": settings.GOOGLE_CLIENT_SECRET,
-                "auth_uri": "https://accounts.google.com/o/oauth2/auth",
-                "token_uri": "https://oauth2.googleapis.com/token",
-                "redirect_uris": [
-                    settings.GOOGLE_EMPLOYEE_REDIRECT_URI,
-                ],
-            }
-        },
-        scopes=EMPLOYEE_GOOGLE_SCOPES,
-    )
-
-    flow.redirect_uri = settings.GOOGLE_EMPLOYEE_REDIRECT_URI
+    flow = get_employee_google_flow()
 
     # ---------------------------------------------------------
     # PKCE
@@ -396,22 +350,7 @@ def employee_google_callback(request):
 
     try:
 
-        flow = Flow.from_client_config(
-            {
-                "web": {
-                    "client_id": settings.GOOGLE_CLIENT_ID,
-                    "client_secret": settings.GOOGLE_CLIENT_SECRET,
-                    "auth_uri": "https://accounts.google.com/o/oauth2/auth",
-                    "token_uri": "https://oauth2.googleapis.com/token",
-                    "redirect_uris": [
-                        settings.GOOGLE_EMPLOYEE_REDIRECT_URI,
-                    ],
-                }
-            },
-            scopes=EMPLOYEE_GOOGLE_SCOPES,
-        )
-
-        flow.redirect_uri = settings.GOOGLE_EMPLOYEE_REDIRECT_URI
+        flow = get_employee_google_flow()
 
         flow.oauth2session.state = state
 

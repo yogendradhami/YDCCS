@@ -1,5 +1,7 @@
 # SEO Indexing Repair Report
 
+> **Historical baseline — superseded:** This report describes the 16 November 2026 audit and the then-current `www` canonical recommendation. The current preferred origin and subsequent audit findings are documented in [`SEO_REPAIR_REPORT.md`](./SEO_REPAIR_REPORT.md). Use that report for current status; do not treat this file's production observations or recommendations as current.
+
 **Prepared:** 16 November 2026  
 **Preferred canonical origin:** `https://www.ydcleaning.com.au`  
 **Status:** Application changes and regression coverage prepared; production revalidation is blocked on the Cloudflare hostname rule and the complete Google Search Console URL export.

@@ -3,6 +3,7 @@ from datetime import date, datetime, time, timedelta
 
 from django.contrib.messages import get_messages
 from django.test import TestCase, Client, override_settings
+from django.core.cache import cache
 from django.core import mail
 from django.urls import reverse
 from django.contrib.auth import get_user_model
@@ -153,6 +154,7 @@ class DashboardBookingListTests(TestCase):
 )
 class CareerEmailTests(TestCase):
 	def setUp(self):
+		cache.clear()
 		self.client = Client()
 		mail.get_connection()
 		mail.outbox.clear()

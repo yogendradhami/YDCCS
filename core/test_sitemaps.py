@@ -20,10 +20,37 @@ from core.sitemaps import (
     service_page_slugs,
 )
 from services.models import Service
-from core.seo_data import get_curated_service_location_slugs
+from core.seo_data import (
+    SERVICE_DEFINITIONS,
+    get_curated_service_location_slugs,
+)
 
 
 class CuratedServiceLocationIndexingTests(TestCase):
+    def test_static_sitemap_contains_the_explicit_public_page_inventory(self):
+        self.assertSetEqual(
+            set(StaticViewSitemap().items()),
+            {
+                "home",
+                "about",
+                "pricing",
+                "team",
+                "contact",
+                "resources",
+                "testimonials",
+                "guides",
+                "case_studies",
+                "faq",
+                "insurance",
+                "eco_friendly_cleaning",
+                "emergency_cleaning",
+                "blog",
+                "cleaning_services_video",
+                "customer_testimonial_video",
+                "booking",
+            },
+        )
+
     def test_service_locations_follow_the_curated_profile(self):
         locations = get_curated_service_location_slugs("bathroom-cleaning")
 
@@ -42,9 +69,9 @@ class CuratedServiceLocationIndexingTests(TestCase):
         class ServiceRows:
             def values_list(self, *args, **kwargs):
                 return [
-                    "carpet-steam-cleaning-adelaide",
-                    "standard-bathroom-cleaning-adelaide",
-                ]
+                    f"{service_slug}-adelaide"
+                    for service_slug in SERVICE_DEFINITIONS
+                ] + ["standard-bathroom-cleaning-adelaide"]
 
         service_page_slugs.cache_clear()
         try:
@@ -53,6 +80,24 @@ class CuratedServiceLocationIndexingTests(TestCase):
         finally:
             service_page_slugs.cache_clear()
 
+        expected_slugs = {
+            f"{service_slug}-{location_slug}"
+            for service_slug in (
+                f"{service_slug}-adelaide"
+                for service_slug in SERVICE_DEFINITIONS
+            )
+            for location_slug in get_curated_service_location_slugs(
+                service_slug.removesuffix("-adelaide")
+            )
+        }
+        expected_slugs.update(
+            f"standard-bathroom-cleaning-adelaide-{location_slug}"
+            for location_slug in get_curated_service_location_slugs(
+                "standard-bathroom-cleaning"
+            )
+        )
+        self.assertSetEqual(slugs, expected_slugs)
+        self.assertEqual(len(slugs), 242)
         self.assertIn("carpet-steam-cleaning-adelaide-glenelg", slugs)
         self.assertNotIn("carpet-steam-cleaning-adelaide-aldgate", slugs)
         self.assertIn("standard-bathroom-cleaning-adelaide-glenelg", slugs)
@@ -155,6 +200,22 @@ class PublicContentSitemapTests(TestCase):
         self.assertIn("booking", sitemap.items())
         self.assertEqual(sitemap.location("booking"), "/booking/")
         self.assertEqual(sitemap.priority("booking"), 0.8)
+
+    def test_service_sitemap_paths_are_not_redirect_sources(self):
+        from core.views import _get_canonical_service_redirect_path
+
+        for sitemap in (ServiceDetailSitemap(), LocalServiceSitemap()):
+            for item in sitemap.items():
+                path = sitemap.location(item)
+                service_slug = path.rstrip("/").rsplit("/", 1)[-1]
+                canonical_path = _get_canonical_service_redirect_path(
+                    service_slug
+                )
+                with self.subTest(path=path):
+                    self.assertIn(
+                        canonical_path,
+                        (None, path),
+                    )
 
     def test_static_sitemaps_do_not_fabricate_lastmod_values(self):
         for sitemap in (

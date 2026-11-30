@@ -45,9 +45,6 @@ from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.dateparse import parse_date
-from reportlab.lib.styles import getSampleStyleSheet
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
-
 from attendance.models import AttendanceLog
 from core.pdf_branding import CompanyWatermarkCanvas
 from bookings.forms import BookingForm, BookingWorkOrderFormSet
@@ -8093,6 +8090,8 @@ def business_intelligence(request):
 
 @login_required
 def export_business_report(request):
+    from reportlab.lib.styles import getSampleStyleSheet
+    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
 
     response = HttpResponse(content_type="application/pdf")
 
@@ -8147,6 +8146,9 @@ def export_business_report(request):
 def email_business_report(request):
 
     from io import BytesIO
+
+    from reportlab.lib.styles import getSampleStyleSheet
+    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
 
     buffer = BytesIO()
 
