@@ -5,7 +5,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser, Permission
 from django.core.exceptions import PermissionDenied
-from django.http import Http404, HttpResponse
+from django.http import Http404, HttpResponse, StreamingHttpResponse
 from django.test import RequestFactory, SimpleTestCase, TestCase
 from django.urls import URLResolver, get_resolver, resolve
 
@@ -87,6 +87,84 @@ class SeoMiddlewareTests(SimpleTestCase):
         response = middleware(request)
 
         self.assertEqual(response["X-Robots-Tag"], "noindex, nofollow")
+
+    def test_private_path_overrides_conflicting_robots_meta(self):
+        request = RequestFactory().get("/portal/profile/")
+        request.user = AnonymousUser()
+
+        def get_response(current_request):
+            response = HttpResponse(
+                '<html><head><meta name="robots" content="index, follow"></head></html>',
+                content_type="text/html",
+            )
+            response["Content-Length"] = str(len(response.content))
+            return response
+
+        middleware = SEOMiddleware(get_response)
+
+        response = middleware(request)
+
+        self.assertIn(
+            b'<meta name="robots" content="noindex, nofollow">',
+            response.content,
+        )
+        self.assertNotIn(b"index, follow", response.content)
+        self.assertEqual(response["X-Robots-Tag"], "noindex, nofollow")
+        self.assertEqual(
+            response["Content-Length"],
+            str(len(response.content)),
+        )
+
+    def test_private_path_overrides_unquoted_robots_meta_attribute(self):
+        request = RequestFactory().get("/portal/profile/")
+        request.user = AnonymousUser()
+        response_body = (
+            '<meta data-name="robots" content="keep">'
+            '<meta name=robots content="index, follow">'
+        )
+        middleware = SEOMiddleware(
+            lambda current_request: HttpResponse(
+                response_body,
+                content_type="text/html",
+            )
+        )
+
+        response = middleware(request)
+
+        self.assertIn(
+            b'<meta name="robots" content="noindex, nofollow">',
+            response.content,
+        )
+        self.assertIn(
+            b'<meta data-name="robots" content="keep">',
+            response.content,
+        )
+        self.assertNotIn(b"index, follow", response.content)
+        self.assertEqual(response["X-Robots-Tag"], "noindex, nofollow")
+
+    def test_private_streaming_html_is_not_consumed_or_rewritten(self):
+        request = RequestFactory().get("/portal/profile/")
+        request.user = AnonymousUser()
+        consumed = []
+        original_chunk = b'<meta name="robots" content="index, follow">'
+
+        def stream():
+            consumed.append(True)
+            yield original_chunk
+
+        response = StreamingHttpResponse(
+            stream(),
+            content_type="text/html",
+        )
+        middleware = SEOMiddleware(lambda current_request: response)
+
+        response = middleware(request)
+
+        self.assertTrue(response.streaming)
+        self.assertEqual(consumed, [])
+        self.assertEqual(response["X-Robots-Tag"], "noindex, nofollow")
+        self.assertEqual(b"".join(response.streaming_content), original_chunk)
+        self.assertEqual(consumed, [True])
 
     def test_private_and_transactional_paths_all_receive_noindex(self):
         paths = (

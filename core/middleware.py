@@ -13,7 +13,7 @@ from django.urls import Resolver404, resolve
 
 logger = logging.getLogger(__name__)
 ROBOTS_META_RE = re.compile(
-    rb"<meta\b[^>]*\bname\s*=\s*['\"]robots['\"]",
+    rb"<meta\b(?=[^>]*\sname\s*=\s*(?:['\"]robots['\"]|robots(?=[\s/>])))[^>]*>",
     re.IGNORECASE,
 )
 
@@ -810,6 +810,16 @@ class SEOMiddleware:
         )
 
         if request.path.startswith(private_paths):
+            if (
+                "text/html" in response.get("Content-Type", "")
+                and not response.streaming
+            ):
+                response.content = ROBOTS_META_RE.sub(
+                    b'<meta name="robots" content="noindex, nofollow">',
+                    response.content,
+                )
+                if "Content-Length" in response.headers:
+                    response["Content-Length"] = str(len(response.content))
             response["X-Robots-Tag"] = "noindex, nofollow"
             response["Cache-Control"] = "private, no-store"
             return response

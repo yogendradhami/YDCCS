@@ -90,6 +90,11 @@ def challenge(request):
         "game_question_count": len(safe_questions),
         "game_max_score": MAX_SCORE,
         "quote_url": quote_url,
+        "page_description": (
+            "Take a quick interactive cleaning challenge to test your "
+            "knowledge of workplace hygiene, cleaning methods and safe "
+            "choices with YD Commercial Cleaning."
+        ),
     }
 
     record_game_event(

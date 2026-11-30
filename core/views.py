@@ -1668,10 +1668,6 @@ def _get_canonical_service_redirect_path(service_slug):
     if slug in SERVICE_DEFINITIONS:
         return f"/services/{slug}-adelaide/"
 
-    # Already-canonical Adelaide service URLs should remain unchanged.
-    if slug.endswith("-adelaide"):
-        return None
-
     # Preserve the historical duplicated Adelaide CBD form while
     # redirecting it to the cleaner canonical URL.
     if slug.endswith("-adelaide-adelaide-cbd"):
@@ -1711,6 +1707,9 @@ def _get_canonical_service_redirect_path(service_slug):
     for location_slug in sorted(LOCATION_ALIASES, key=len, reverse=True):
         suffix = f"-{location_slug}"
         if slug.endswith(suffix) and not slug.endswith(f"-adelaide-{location_slug}"):
+            if location_slug == "adelaide":
+                return None
+
             base_slug = slug[: -len(suffix)]
 
             # Resolve a legacy service-family alias before building the
@@ -1869,9 +1868,12 @@ def _normalize_related_services(
         if base_slug not in valid_base_slugs:
             continue
 
+        curated_locations = get_curated_service_location_slugs(base_slug)
         candidates = (
             [f"{base_slug}-adelaide-{location_slug}"]
-            if location_slug and location_slug != "adelaide"
+            if location_slug
+            and location_slug != "adelaide"
+            and location_slug in curated_locations
             else []
         )
         candidates.extend((f"{base_slug}-adelaide", base_slug))
@@ -1879,10 +1881,12 @@ def _normalize_related_services(
             (candidate for candidate in candidates if candidate in active_service_slugs),
             None,
         )
-        if not target_slug:
-            target_slug = active_slugs_by_base.get(base_slug)
         if not target_slug and base_slug in SERVICE_DEFINITIONS:
             target_slug = f"{base_slug}-adelaide"
+        if not target_slug:
+            active_base_slug = active_slugs_by_base.get(base_slug)
+            if active_base_slug in {base_slug, f"{base_slug}-adelaide"}:
+                target_slug = active_base_slug
         if not target_slug or target_slug in seen:
             continue
 
@@ -2760,6 +2764,15 @@ def service_page(request, service_slug):
     if not service:
         raise Http404("Service not found")
 
+    if normalized_slug == "standard-bathroom-cleaning":
+        service["meta_title"] = (
+            "Standard Bathroom Cleaning Adelaide | YD Commercial Cleaning"
+        )
+        service["meta_description"] = (
+            "Standard bathroom cleaning in Adelaide for homes and rental "
+            "properties, tailored to the surfaces and fixtures you need cleaned."
+        )
+
     # Keep service-location URLs available to visitors, but only allow
     # explicitly curated service/location combinations to be indexed.
     curated_location_slugs = get_curated_service_location_slugs(normalized_slug)
@@ -3138,6 +3151,11 @@ def send_booking_request_email(request, booking):
 
 
 def booking(request):
+    page_description = (
+        "Request residential or commercial cleaning in Adelaide. Choose a "
+        "service and preferred date, then our team will follow up to confirm "
+        "availability."
+    )
     if request.method == "POST":
         workflow_key = _booking_idempotency_key(
             request.POST.get("workflow_key")
@@ -3188,7 +3206,10 @@ def booking(request):
                     return render(
                         request,
                         "bookings/public_booking.html",
-                        {"form": form},
+                        {
+                            "form": form,
+                            "page_description": page_description,
+                        },
                         status=500,
                     )
 
@@ -3232,7 +3253,8 @@ def booking(request):
         request,
         "bookings/public_booking.html",
         {
-            "form": form
+            "form": form,
+            "page_description": page_description,
         }
     )
 

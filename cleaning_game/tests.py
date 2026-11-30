@@ -32,6 +32,15 @@ class CleaningGameServiceTests(TestCase):
 
 
 class CleaningGameFlowTests(TestCase):
+    def test_challenge_page_has_specific_metadata(self):
+        response = self.client.get(reverse("cleaning_game:challenge"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response,
+            "Take a quick interactive cleaning challenge to test your knowledge",
+        )
+
     def start_shift(self):
         page = self.client.get(reverse("cleaning_game:challenge"))
         self.assertEqual(page.status_code, 200)

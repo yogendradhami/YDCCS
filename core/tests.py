@@ -280,6 +280,10 @@ class SmokeTest(TestCase):
             f'<link rel="canonical" href="{settings.SITE_URL}/booking/">',
             body,
         )
+        self.assertIn(
+            "Request residential or commercial cleaning in Adelaide.",
+            body,
+        )
         self.assertNotIn("X-Robots-Tag", response.headers)
 
     def test_testimonials_page_includes_live_google_reviews_section(self):
@@ -339,7 +343,7 @@ class SmokeTest(TestCase):
         self.assertIn('property="og:image"', body)
 
     def test_service_page_has_normalized_adelaide_seo_metadata(self):
-        resp = self.client.get("/services/oven-cleaning/")
+        resp = self.client.get("/services/oven-cleaning-adelaide/")
         self.assertEqual(resp.status_code, 200)
         body = resp.content.decode("utf-8")
         self.assertIn("Oven Cleaning in Adelaide | YD Commercial Cleaning", body)
@@ -501,6 +505,11 @@ class SmokeTest(TestCase):
             "noindex, follow",
             metro_but_uncurated.content.decode("utf-8"),
         )
+        sitemap = self.client.get("/sitemap.xml").content.decode("utf-8")
+        self.assertNotIn(
+            f"{settings.SITE_URL}/local/adelaide/melrose-park-5039/",
+            sitemap,
+        )
 
         for unsupported_url in (
             "/local/adelaide/arkaroola-5732/",
@@ -529,10 +538,23 @@ class SmokeTest(TestCase):
 
         areas = _get_controlled_adelaide_areas()
         controlled_slugs = {area["slug"] for area in areas}
+        non_indexable_local_paths = (
+            reverse(
+                "local_suburb_detail",
+                kwargs={"area_slug": "melrose-park-5039"},
+            ),
+            reverse(
+                "local_suburb_detail",
+                kwargs={"area_slug": "mile-end-5031"},
+            ),
+        )
         hub = self.client.get(reverse("local_area_index_default"))
 
         self.assertEqual(hub.status_code, 200)
         self.assertContains(hub, "Professional Cleaning Services in Adelaide")
+        for path in non_indexable_local_paths:
+            with self.subTest(path=path, page="hub"):
+                self.assertNotContains(hub, f'href="{path}"')
         self.assertEqual(
             {area["slug"] for area in hub.context["related_areas"]},
             controlled_slugs,
@@ -560,6 +582,15 @@ class SmokeTest(TestCase):
                     reverse("local_suburb_detail", args=[area["slug"]])
                 )
                 self.assertEqual(suburb_response.status_code, 200)
+                for path in non_indexable_local_paths:
+                    with self.subTest(
+                        suburb=area["slug"],
+                        uncurated_path=path,
+                    ):
+                        self.assertNotContains(
+                            suburb_response,
+                            f'href="{path}"',
+                        )
 
         for letter in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
             with self.subTest(letter=letter):
@@ -574,6 +605,9 @@ class SmokeTest(TestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertEqual(response.context["current_letter"], letter)
                 self.assertContains(response, f'href="{letter_url}"')
+                for path in non_indexable_local_paths:
+                    with self.subTest(letter=letter, uncurated_path=path):
+                        self.assertNotContains(response, f'href="{path}"')
 
                 anchors = AnchorCollector()
                 anchors.feed(response.content.decode("utf-8"))
@@ -688,6 +722,74 @@ class SmokeTest(TestCase):
         self.assertTrue(links)
         self.assertEqual(links[0]["slug"], "carpet-steam-cleaning-adelaide")
 
+    def test_related_services_do_not_link_to_uncurated_location_pages(self):
+        from core.views import _normalize_related_services
+
+        links = _normalize_related_services(
+            ["carpet-steam-cleaning"],
+            "Hallett Cove",
+            active_service_slugs={
+                "carpet-steam-cleaning-adelaide-hallett-cove",
+            },
+        )
+
+        self.assertEqual(
+            links[0]["slug"],
+            "carpet-steam-cleaning-adelaide",
+        )
+
+    def test_standard_bathroom_page_has_unique_indexable_metadata(self):
+        bathroom = self.client.get(
+            "/services/bathroom-cleaning-adelaide/"
+        ).content.decode("utf-8")
+        standard = self.client.get(
+            "/services/standard-bathroom-cleaning-adelaide/"
+        ).content.decode("utf-8")
+
+        title_pattern = r"<title>\s*(.*?)\s*</title>"
+        description_pattern = (
+            r'<meta\s+name="description"\s+content="(.*?)"\s*/?>'
+        )
+        def metadata_value(pattern, content):
+            match = re.search(
+                pattern,
+                content,
+                re.IGNORECASE | re.DOTALL,
+            )
+            self.assertIsNotNone(match)
+            return match.group(1).strip()
+
+        bathroom_title = metadata_value(title_pattern, bathroom)
+        standard_title = metadata_value(title_pattern, standard)
+        bathroom_description = metadata_value(
+            description_pattern,
+            bathroom,
+        )
+        standard_description = metadata_value(
+            description_pattern,
+            standard,
+        )
+
+        self.assertNotEqual(standard_title, bathroom_title)
+        self.assertNotEqual(standard_description, bathroom_description)
+        self.assertIn("Standard Bathroom Cleaning Adelaide", standard_title)
+
+    def test_header_links_directly_to_the_canonical_local_area_hub(self):
+        response = self.client.get(reverse("home"))
+        anchors = AnchorCollector()
+        anchors.feed(response.content.decode("utf-8"))
+        local_links = [
+            anchor["href"]
+            for anchor in anchors.anchors
+            if anchor["href"].startswith("/local")
+        ]
+
+        self.assertGreaterEqual(
+            local_links.count(reverse("local_area_index_default")),
+            2,
+        )
+        self.assertNotIn("/local/", local_links)
+
     def test_canonical_url_uses_configured_preferred_domain(self):
         from core.templatetags.seo_tags import canonical_url
         from django.test import RequestFactory
@@ -730,6 +832,14 @@ class SmokeTest(TestCase):
             ("/services/carpet-steam-cleaning-norwood/", "/services/carpet-steam-cleaning-adelaide-norwood/"),
             ("/services/carpet-steam-cleaning-prospect/", "/services/carpet-steam-cleaning-adelaide-prospect/"),
             ("/services/carpet-steam-cleaning-modbury/", "/services/carpet-steam-cleaning-adelaide-modbury/"),
+            (
+                "/services/end-of-lease-cleaning-north-adelaide/",
+                "/services/end-of-lease-cleaning-adelaide-north-adelaide/",
+            ),
+            (
+                "/services/bathroom-deep-cleaning-adelaide-north-adelaide/",
+                "/services/standard-bathroom-cleaning-adelaide-north-adelaide/",
+            ),
         ]
 
         for legacy_url, canonical_url in legacy_cases:

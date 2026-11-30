@@ -19,7 +19,7 @@ from pathlib import Path
 
 
 LOGGER = logging.getLogger("seo_indexing_audit")
-DEFAULT_BASE_URL = "https://www.ydcleaning.com.au"
+DEFAULT_BASE_URL = "https://ydcleaning.com.au"
 USER_AGENT = "YDCCS-SEO-Audit/1.0 (+read-only)"
 MAX_RESPONSE_BYTES = 2_000_000
 MAX_SITEMAP_BYTES = 10_000_000
@@ -443,6 +443,31 @@ def recommended_action(issues):
     return " ".join(actions[item] for item in issues if item in actions)
 
 
+def mark_duplicate_metadata(records):
+    canonical_records = {}
+    for record in records:
+        if record["http_status"] != 200 or not record["robots_indexable"]:
+            continue
+        canonical_url = record["canonical_url"] or record["final_destination"]
+        canonical_key = normalize_url(canonical_url)
+        if normalize_url(record["url"]) == canonical_key:
+            canonical_records[canonical_key] = record
+
+    for field, issue in (
+        ("title", "duplicate title"),
+        ("meta_description", "duplicate description"),
+    ):
+        counts = {}
+        for record in canonical_records.values():
+            value = record[field].casefold()
+            if value:
+                counts[value] = counts.get(value, 0) + 1
+        for record in canonical_records.values():
+            value = record[field].casefold()
+            if value and counts.get(value, 0) > 1:
+                append_issue(record, issue)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base-url", default=DEFAULT_BASE_URL)
@@ -576,23 +601,8 @@ def main(argv=None):
         )
 
     records = list(records_by_url.values())
-    title_counts = {}
-    description_counts = {}
+    mark_duplicate_metadata(records)
     for record in records:
-        title = record["title"].casefold()
-        description = record["meta_description"].casefold()
-        if title:
-            title_counts[title] = title_counts.get(title, 0) + 1
-        if description:
-            description_counts[description] = description_counts.get(description, 0) + 1
-    for record in records:
-        if record["title"] and title_counts[record["title"].casefold()] > 1:
-            append_issue(record, "duplicate title")
-        if (
-            record["meta_description"]
-            and description_counts[record["meta_description"].casefold()] > 1
-        ):
-            append_issue(record, "duplicate description")
         record["issue_classification"] = "; ".join(record["issues"]) or "none detected"
         if record["issues"]:
             record["recommended_action"] = recommended_action(record["issues"])

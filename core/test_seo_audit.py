@@ -5,14 +5,19 @@ from pathlib import Path
 from django.test import SimpleTestCase
 
 from scripts.seo_indexing_audit import (
+    DEFAULT_BASE_URL,
     PageMetadataParser,
     load_csv_urls,
+    mark_duplicate_metadata,
     normalize_url,
     robots_disallows,
 )
 
 
 class SeoAuditScriptTests(SimpleTestCase):
+    def test_default_base_url_matches_the_preferred_canonical_origin(self):
+        self.assertEqual(DEFAULT_BASE_URL, "https://ydcleaning.com.au")
+
     def test_metadata_parser_reads_indexing_and_internal_link_fields(self):
         parser = PageMetadataParser()
         parser.feed(
@@ -67,3 +72,63 @@ class SeoAuditScriptTests(SimpleTestCase):
                     "https://www.example.test/b/",
                 ],
             )
+
+    def test_duplicate_metadata_ignores_redirect_aliases(self):
+        canonical = {
+            "url": "https://ydcleaning.com.au/page/",
+            "final_destination": "https://ydcleaning.com.au/page/",
+            "canonical_url": "https://ydcleaning.com.au/page/",
+            "http_status": 200,
+            "robots_indexable": True,
+            "title": "Shared title",
+            "meta_description": "Shared description",
+            "issues": [],
+        }
+        redirect_alias = {
+            **canonical,
+            "url": "https://www.ydcleaning.com.au/page/",
+            "issues": [],
+        }
+        other_canonical = {
+            **canonical,
+            "url": "https://ydcleaning.com.au/other/",
+            "final_destination": "https://ydcleaning.com.au/other/",
+            "canonical_url": "https://ydcleaning.com.au/other/",
+            "meta_description": "Different description",
+            "issues": [],
+        }
+        description_duplicate = {
+            **other_canonical,
+            "url": "https://ydcleaning.com.au/third/",
+            "final_destination": "https://ydcleaning.com.au/third/",
+            "canonical_url": "https://ydcleaning.com.au/third/",
+            "title": "Unique title",
+            "meta_description": "Shared description",
+            "issues": [],
+        }
+
+        mark_duplicate_metadata(
+            [
+                canonical,
+                redirect_alias,
+                other_canonical,
+                description_duplicate,
+            ]
+        )
+
+        self.assertIn("duplicate title", canonical["issues"])
+        self.assertIn("duplicate title", other_canonical["issues"])
+        self.assertNotIn("duplicate title", redirect_alias["issues"])
+        self.assertNotIn(
+            "duplicate description",
+            redirect_alias["issues"],
+        )
+        self.assertIn("duplicate description", canonical["issues"])
+        self.assertIn(
+            "duplicate description",
+            description_duplicate["issues"],
+        )
+        self.assertNotIn(
+            "duplicate description",
+            other_canonical["issues"],
+        )
