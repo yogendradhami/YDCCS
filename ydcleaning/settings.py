@@ -425,14 +425,18 @@ if LIVE_CHAT_RETENTION_DAYS < 1:
 # DATABASE
 # ==========================================================
 
-# Support DATABASE_URL for production;
-# default to SQLite for local development.
-DATABASES = {
-    "default": env.db(
-        "DATABASE_URL",
+# Keep local development independent from production database availability.
+# DATABASE_URL is used in production; local remote access must be explicitly
+# enabled to avoid accidentally connecting to a quota-limited production DB.
+if IS_PRODUCTION or env.bool("DJANGO_USE_REMOTE_DATABASE", default=False):
+    _database_config = env.db("DATABASE_URL")
+else:
+    _database_config = env.db(
+        "LOCAL_DATABASE_URL",
         default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
     )
-}
+
+DATABASES = {"default": _database_config}
 
 # Reuse PostgreSQL connections to reduce connection overhead.
 DATABASES["default"]["CONN_MAX_AGE"] = 60

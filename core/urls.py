@@ -6,6 +6,12 @@
 from django.http import HttpResponse
 from django.urls import path
 from django.views.generic import RedirectView
+from django.core.cache import cache
+from django.conf import settings
+from django.db import DatabaseError
+import logging
+from pathlib import Path
+import xml.etree.ElementTree as ElementTree
 
 
 from .views import (
@@ -56,6 +62,73 @@ from django.contrib.sitemaps.views import sitemap as django_sitemap
 from .sitemaps import sitemaps
 
 
+logger = logging.getLogger(__name__)
+SITEMAP_CACHE_KEY = "sitemap:response:v1"
+SITEMAP_CACHE_TIMEOUT = 24 * 60 * 60
+
+
+def _static_sitemap_fallback():
+    static_paths = (
+        "/",
+        "/about/",
+        "/pricing/",
+        "/team/",
+        "/contact/",
+        "/careers/",
+        "/resources/",
+        "/testimonials/",
+        "/guides/",
+        "/case-studies/",
+        "/faq/",
+        "/blog/",
+        "/insurance/",
+        "/eco-friendly-cleaning/",
+        "/emergency-cleaning/",
+        "/booking/",
+        "/services/",
+        "/local/",
+        "/local/adelaide/",
+        "/videos/cleaning-services-adelaide/",
+        "/videos/customer-testimonial/",
+    )
+    namespace = "http://www.sitemaps.org/schemas/sitemap/0.9"
+    ElementTree.register_namespace("", namespace)
+    root = ElementTree.Element(f"{{{namespace}}}urlset")
+    for path in static_paths:
+        url = ElementTree.SubElement(root, f"{{{namespace}}}url")
+        ElementTree.SubElement(url, f"{{{namespace}}}loc").text = (
+            f"{settings.SITE_URL}{path}"
+        )
+    return ElementTree.tostring(
+        root,
+        encoding="utf-8",
+        xml_declaration=True,
+    )
+
+
+def _cached_or_proposed_sitemap():
+    try:
+        cached_content = cache.get(SITEMAP_CACHE_KEY)
+    except Exception:
+        logger.exception("Unable to read cached sitemap")
+        cached_content = None
+    if isinstance(cached_content, bytes):
+        return cached_content
+    if isinstance(cached_content, str):
+        return cached_content.encode("utf-8")
+
+    proposed_path = Path(settings.BASE_DIR) / "proposed_recovered_sitemap.xml"
+    if proposed_path.is_file():
+        proposed_content = proposed_path.read_bytes()
+        try:
+            ElementTree.fromstring(proposed_content)
+            return proposed_content
+        except ElementTree.ParseError:
+            logger.error("Invalid proposed sitemap fallback: %s", proposed_path)
+
+    return _static_sitemap_fallback()
+
+
 def _prepare_sitemap_response(response):
     response.headers.pop("X-Robots-Tag", None)
     response["Content-Type"] = "application/xml"
@@ -63,10 +136,26 @@ def _prepare_sitemap_response(response):
 
 
 def sitemap_view(request):
-    response = django_sitemap(
-        request,
-        sitemaps=sitemaps,
-    )
+    try:
+        response = django_sitemap(
+            request,
+            sitemaps=sitemaps,
+        )
+    except DatabaseError:
+        logger.exception("Database unavailable while generating sitemap")
+        fallback = _cached_or_proposed_sitemap()
+        response = HttpResponse(fallback, content_type="application/xml")
+    else:
+        if hasattr(response, "render"):
+            response.render()
+        try:
+            cache.set(
+                SITEMAP_CACHE_KEY,
+                response.content,
+                timeout=SITEMAP_CACHE_TIMEOUT,
+            )
+        except Exception:
+            logger.exception("Unable to cache generated sitemap")
     return _prepare_sitemap_response(response)
 
 

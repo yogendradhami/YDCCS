@@ -21,8 +21,13 @@ Quick setup (local)
 
 ```bash
 cp .env.example .env
-# edit .env and set SECRET_KEY, DEBUG=True for local development, DB and any API keys
+# edit .env and set SECRET_KEY, DEBUG=True for local development, and any API keys
 ```
+
+Local development uses `db.sqlite3` by default, even if `DATABASE_URL` is
+present for deployment. To use a different local database, set
+`LOCAL_DATABASE_URL`. To intentionally use `DATABASE_URL` from a local
+environment, set `DJANGO_USE_REMOTE_DATABASE=True`.
 
 2. Create a virtual environment and activate it:
 

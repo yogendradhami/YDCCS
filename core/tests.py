@@ -8,6 +8,7 @@ from xml.etree import ElementTree
 
 from django.conf import settings
 from django.core.cache import cache
+from django.db import DatabaseError
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -239,6 +240,69 @@ class SmokeTest(TestCase):
         self.assertIn(f"{settings.SITE_URL}/booking/", sitemap_urls)
         self.assertNotIn("X-Robots-Tag", sitemap_response.headers)
         self.assertIn("public, max-age=86400", sitemap_response["Cache-Control"])
+
+    def test_sitemap_database_failure_serves_cached_xml(self):
+        from core.urls import SITEMAP_CACHE_KEY
+
+        cached_xml = (
+            '<?xml version="1.0" encoding="utf-8"?>'
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+            '<url><loc>https://ydcleaning.com.au/</loc></url>'
+            '<url><loc>https://ydcleaning.com.au/booking/</loc></url>'
+            '</urlset>'
+        ).encode("utf-8")
+        cache.set(SITEMAP_CACHE_KEY, cached_xml, timeout=60)
+        try:
+            with patch(
+                "core.urls.django_sitemap",
+                side_effect=DatabaseError("database unavailable"),
+            ):
+                sitemap_response = self.client.get("/sitemap.xml")
+        finally:
+            cache.delete(SITEMAP_CACHE_KEY)
+
+        self.assertEqual(sitemap_response.status_code, 200)
+        self.assertIn("xml", sitemap_response["Content-Type"])
+        sitemap_root = ElementTree.fromstring(sitemap_response.content)
+        sitemap_urls = [
+            element.text
+            for element in sitemap_root.iter()
+            if element.tag.endswith("loc")
+        ]
+        self.assertEqual(
+            sitemap_urls,
+            [
+                "https://ydcleaning.com.au/",
+                "https://ydcleaning.com.au/booking/",
+            ],
+        )
+
+    def test_sitemap_database_failure_serves_audited_proposed_snapshot(self):
+        from core.urls import SITEMAP_CACHE_KEY
+
+        cache.delete(SITEMAP_CACHE_KEY)
+        try:
+            with patch(
+                "core.urls.django_sitemap",
+                side_effect=DatabaseError("database unavailable"),
+            ):
+                sitemap_response = self.client.get("/sitemap.xml")
+        finally:
+            cache.delete(SITEMAP_CACHE_KEY)
+
+        self.assertEqual(sitemap_response.status_code, 200)
+        self.assertIn("xml", sitemap_response["Content-Type"])
+        sitemap_root = ElementTree.fromstring(sitemap_response.content)
+        sitemap_urls = [
+            element.text
+            for element in sitemap_root.iter()
+            if element.tag.endswith("loc")
+        ]
+        self.assertEqual(len(sitemap_urls), 307)
+        self.assertEqual(len(sitemap_urls), len(set(sitemap_urls)))
+        self.assertTrue(
+            all(url.startswith(f"{settings.SITE_URL}/") for url in sitemap_urls)
+        )
 
     def test_robots_exists(self):
         resp = self.client.get("/robots.txt")
