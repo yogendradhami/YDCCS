@@ -1663,6 +1663,11 @@ def _get_canonical_service_redirect_path(service_slug):
             canonical_base = f"{canonical_base}-adelaide"
         return f"/services/{canonical_base}/"
 
+    # Base service URLs are duplicates of the canonical Adelaide service URL.
+    # Redirect them before they can compete with the -adelaide URL in search.
+    if slug in SERVICE_DEFINITIONS:
+        return f"/services/{slug}-adelaide/"
+
     # Preserve the historical duplicated Adelaide CBD form while
     # redirecting it to the cleaner canonical URL.
     if slug.endswith("-adelaide-adelaide-cbd"):

@@ -2,19 +2,19 @@
 
 **Prepared:** 30 November 2026
 
-**Status:** Local validation complete; production follow-up remains outstanding. No deployment, push, or merge was performed.
+**Status:** Local validation and origin/main integration are recorded below; production follow-up remains outstanding. No deployment or push was performed.
 
 ## Summary
 
-The source diff and SEO URL matrix were reviewed. The current live sitemap has 307 URLs; after retrying nine transient read timeouts at lower concurrency, all 307 were confirmed as HTTP 200, with no redirects, self-canonicals, and indexable robots directives. The 380-row repair matrix matches the refreshed sitemap evidence with no field differences.
+The source diff and SEO URL matrix were reviewed. The current live sitemap has 307 URLs; after retrying nine transient read timeouts at lower concurrency, all 307 were confirmed as HTTP 200, with no redirects, self-canonicals, and indexable robots directives. The 380-data-row repair matrix matches the refreshed sitemap evidence with no field differences.
 
-The previously stalled Django tests now complete. The startup delay was traced to eager imports in URLconf-loaded view modules: Google OAuth and ReportLab dependencies caused prolonged Python module-file reads. Moving those imports into the functions that need them reduced measured URLconf loading from 1,012.858 seconds to 0.246 seconds. The final verbose run completed 660 tests: 659 passed and one PostgreSQL-only locking test was skipped because the configured test database is SQLite.
+The previously stalled Django tests now complete. The startup delay was traced to eager imports in URLconf-loaded view modules: Google OAuth and ReportLab dependencies caused prolonged Python module-file reads. Moving those imports into the functions that need them reduced measured URLconf loading from 1,012.858 seconds to 0.246 seconds. Before origin/main integration, the verbose run completed 660 tests: 659 passed and one PostgreSQL-only locking test was skipped because the configured test database is SQLite. The post-integration run completed 662 tests; its result is recorded below.
 
 One full-suite-only career badge failure was also resolved as a test-isolation issue. Django `TestCase` rolls back rows while the in-process LocMem cache persists; SQLite can reuse a rolled-back user primary key, so a notification count cached for an earlier test user was returned for the newly created user. The career email tests now clear the cache before each test. The notification context processor already includes the careers area count; no duplicate dashboard context processor was needed.
 
 ## Change inventory and diff review
 
-The current worktree contains **14 tracked modified files** and three untracked deliverables. This does not match the previously stated “10 modified files”; the current status is authoritative. All 14 tracked changes and all three untracked files were reviewed:
+SEO repair commit `d5b2828` changes **17 paths**: 14 modified files and three added deliverables. This is a commit inventory, not a claim about the current worktree status. The latest `origin/main` changes four paths; three overlap with this branch (`core/views.py`, `core/tests.py`, and `core/test_sitemaps.py`), while `core/sitemaps.py` is the additional unique path. The integration also updates [`quotes/tests.py`](../quotes/tests.py) to exercise quote submissions on the canonical service URL while retaining the legacy redirect checks. The final integrated tree therefore covers 19 distinct paths from merge base `87ee994`: the 17 SEO-commit paths, main's unique [`core/sitemaps.py`](../core/sitemaps.py) change, and this directly dependent quote-test update. The following list is the 17-path SEO commit inventory:
 
 1. [`cleaning_game/tests.py`](../cleaning_game/tests.py)
 2. [`cleaning_game/views.py`](../cleaning_game/views.py)
@@ -31,15 +31,17 @@ The current worktree contains **14 tracked modified files** and three untracked 
 13. [`scripts/seo_indexing_audit.py`](../scripts/seo_indexing_audit.py)
 14. [`templates/includes/header.html`](../templates/includes/header.html)
 
-Untracked deliverables:
+Files added by the SEO commit:
 
 - [`docs/SEO_FINAL_VERIFICATION_REPORT.md`](./SEO_FINAL_VERIFICATION_REPORT.md) — this report
 - [`docs/SEO_REPAIR_REPORT.md`](./SEO_REPAIR_REPORT.md)
 - [`docs/SEO_URL_REPAIR_MATRIX.csv`](./SEO_URL_REPAIR_MATRIX.csv)
 
-`git diff --check` passed after the final tracked-code and report edits. No push, merge, or deployment occurred.
+The earlier report described the three deliverables as untracked at the time of its pre-commit inventory. The earlier `git diff --check` only covered then-tracked changes and did not verify the untracked CSV; it is not evidence that the matrix passed that check. The post-integration whitespace result is recorded below. No push or deployment occurred.
 
 ## Test commands and results
+
+The results in this table document validation before integration with the latest `origin/main`. The post-integration runs below are the validation results for the final merged branch.
 
 | Command | Result |
 |---|---|
@@ -52,9 +54,31 @@ Untracked deliverables:
 | `env DJANGO_SETTINGS_MODULE=ydcleaning.test_settings venv/bin/python -u manage.py test dashboard.tests.BookingReassignmentFailureTests dashboard.tests.CareerEmailTests --verbosity 2` | **23 passed** in 11.470 test seconds (19.156 wall seconds); this reproduces the previously failing order after cache isolation. |
 | `env DJANGO_SETTINGS_MODULE=ydcleaning.test_settings venv/bin/python -u manage.py test --verbosity 2` | **660 tests completed** in 165.357 test seconds (173.923 wall seconds): **659 passed, 1 skipped, 0 failures**. The sole skip was `invoices.tests.StripeInvoicePaymentTests.test_postgres_checkout_locks_only_invoice_with_nullable_customer`, intentionally skipped because the configured database is not PostgreSQL. Django reported no system-check issues. |
 | `env DJANGO_SETTINGS_MODULE=ydcleaning.test_settings venv/bin/python -u manage.py check` | Passed; Django reported no system-check issues. |
-| `git diff --check` | Passed on the final tracked diff. |
+| Pre-integration `git diff --check` | The then-tracked diff passed; the untracked CSV was not included, so this was not a complete whitespace check. |
 
-The final full verbose output contains each test name and individual result and was saved locally at `/tmp/ydccs-prepush-full-tests.log`. No test remains failing or stalled.
+The pre-integration verbose output was saved locally at `/tmp/ydccs-prepush-full-tests.log`. No test remains failing or stalled after the post-integration rerun.
+
+## Integration with latest main and post-merge validation
+
+Fetched `origin/main` at `ba4a7ec` while remaining on `seo/complete-gsc-indexing-repair`. The five commits since merge base `87ee994` add the Adelaide canonical redirect for base service URLs, align the detail sitemap with those canonical URLs, and add redirect/sitemap tests. The merge produced one content conflict in `core/views.py`. Resolution retained main's `SERVICE_DEFINITIONS` base-service redirect and the SEO branch's removal of the early `-adelaide` return; the branch's later `location_slug == "adelaide"` handling keeps canonical Adelaide service URLs from redirecting. No other conflicts occurred.
+
+The first full post-merge run found two failures and two errors among 662 tests. The affected metadata and quote-flow tests still requested `/services/oven-cleaning/`, which now correctly redirects under main's base-service rule. The tests were updated to use `/services/oven-cleaning-adelaide/`; the base-URL redirect coverage remains in place. The three affected tests passed on rerun, followed by the passing full suite below.
+
+| Post-integration command | Result |
+|---|---|
+| `env DJANGO_SETTINGS_MODULE=ydcleaning.test_settings venv/bin/python -u manage.py test core.test_middleware.SeoMiddlewareTests --verbosity 2` | **10 passed**. |
+| `env DJANGO_SETTINGS_MODULE=ydcleaning.test_settings venv/bin/python -u manage.py test core.test_seo_audit.SeoAuditScriptTests --verbosity 2` | **5 passed**. |
+| `env DJANGO_SETTINGS_MODULE=ydcleaning.test_settings venv/bin/python -u manage.py test core.test_sitemaps --verbosity 2` | **15 passed**, including main's base-service sitemap canonical URL test. |
+| `env DJANGO_SETTINGS_MODULE=ydcleaning.test_settings venv/bin/python -u manage.py test core.tests.SmokeTest.test_canonical_url_uses_configured_preferred_domain core.tests.SmokeTest.test_service_page_accepts_adelaide_url_variants core.tests.SmokeTest.test_base_service_urls_redirect_to_adelaide_canonical core.tests.SmokeTest.test_legacy_service_location_urls_redirect_to_adelaide_canonical core.tests.SmokeTest.test_unknown_legacy_service_urls_return_404_instead_of_redirecting core.tests.SmokeTest.test_canonical_service_urls_remain_200_and_self_referential core.tests.SmokeTest.test_service_location_metadata_is_unique_and_self_referential core.tests.SmokeTest.test_sitemap_uses_adelaide_prefixed_local_service_urls core.tests.SmokeTest.test_sitemap_and_local_area_urls_use_canonical_routes --verbosity 2` | **9 passed**. |
+| `env DJANGO_SETTINGS_MODULE=ydcleaning.test_settings venv/bin/python -u manage.py test core.tests.SmokeTest.test_controlled_adelaide_local_page_has_unique_seo_metadata core.tests.SmokeTest.test_only_adelaide_metro_locations_are_served_and_curated_pages_are_indexable core.tests.SmokeTest.test_adelaide_directory_hub_uses_canonical_path core.tests.SmokeTest.test_adelaide_directory_and_all_letter_pages_link_to_controlled_suburbs core.tests.SmokeTest.test_suburb_pages_have_working_breadcrumbs_and_valid_nearby_links core.tests.SmokeTest.test_related_service_links_are_canonical_and_resolve core.tests.SmokeTest.test_related_services_do_not_link_to_uncurated_location_pages --verbosity 2` | **7 passed**. |
+| `env DJANGO_SETTINGS_MODULE=ydcleaning.test_settings venv/bin/python -u manage.py test core.tests.SmokeTest.test_service_page_has_normalized_adelaide_seo_metadata quotes.tests.QuickQuoteFlowTests.test_native_posts_stay_on_each_embedded_form_page quotes.tests.QuickQuoteFlowTests.test_valid_ajax_submission_stays_on_current_page_and_emails_both_recipients --verbosity 2` | **3 passed** after updating the two service-page test paths to the canonical Adelaide URL. |
+| `env DJANGO_SETTINGS_MODULE=ydcleaning.test_settings venv/bin/python -u manage.py test --verbosity 2` | **662 tests completed; 661 passed, 1 skipped, 0 failures** (168.203 seconds). The skip is the PostgreSQL-only invoice locking test under SQLite. |
+| `env DJANGO_SETTINGS_MODULE=ydcleaning.test_settings venv/bin/python -u manage.py check` | Passed; no system-check issues. |
+| `git diff --check HEAD` | Passed on the complete pre-commit integration diff, including the normalized CSV. |
+
+The CSV has LF line endings only. Its contents were compared with the committed source after normalizing CRLF to LF; all parsed fields were unchanged. It contains one header and **380 unique data rows**, of which **307** are sitemap entries and **73** are other sampled URLs. All records have the same 13-column shape.
+
+The added/modified paths were reviewed for scope. The 19 paths are limited to the SEO repair, the main-branch canonical sitemap/redirect functionality, and directly dependent tests. A high-confidence scan of added lines found no private-key, common API-token, or credential-URL patterns; this pattern scan is not a substitute for provider-side secret scanning.
 
 Pre-push runtime smoke checks also instantiated the employee Google OAuth Flow helper with the configured redirect URI and exercised both business-report PDF endpoints. The export returned PDF bytes; the email endpoint built and attached a PDF, with database aggregates stubbed and email transport mocked. No external OAuth or email service was contacted.
 
@@ -62,7 +86,7 @@ Pre-push runtime smoke checks also instantiated the employee Google OAuth Flow h
 
 `ydcleaning/test_settings.py` uses in-memory SQLite (`NAME=":memory:"`, `CONN_MAX_AGE=0`). No external database connection, network wait, or database deadlock was found.
 
-Measured before the import changes: `import django` took 0.035 seconds; `django.setup()` took 1.127 seconds; URLconf loading took **1,012.858 seconds**; and migration graph construction took 0.116 seconds. File-read samples during the prolonged URLconf import showed Python loading bytecode for dependencies including Google OAuth, ReportLab, Pillow (`TgaImagePlugin`), and SimpleJWT. The eager OAuth and ReportLab imports in URLconf-loaded `employees.views` and `dashboard.views` were identified as the actionable import chain. They are now imported inside the endpoints/helpers that need them. After that change, measured URLconf loading was **0.246 seconds**. No migration-skipping setting or test reduction was introduced. The complete 660-test run above confirms the startup stall is resolved in this environment.
+Measured before the import changes: `import django` took 0.035 seconds; `django.setup()` took 1.127 seconds; URLconf loading took **1,012.858 seconds**; and migration graph construction took 0.116 seconds. File-read samples during the prolonged URLconf import showed Python loading bytecode for dependencies including Google OAuth, ReportLab, Pillow (`TgaImagePlugin`), and SimpleJWT. The eager OAuth and ReportLab imports in URLconf-loaded `employees.views` and `dashboard.views` were identified as the actionable import chain. They are now imported inside the endpoints/helpers that need them. After that change, measured URLconf loading was **0.246 seconds**. No migration-skipping setting or test reduction was introduced. The complete 662-test post-integration run above confirms the startup stall is resolved in this environment.
 
 Separately, the full suite initially exposed a stale career notification count although the career test passed alone. Reproduction after the preceding dashboard booking-failure tests returned 0 instead of 1. The configured `notifications.context_processors.notification_context` caches counts by user primary key; `TestCase` rolls back test users but does not roll back LocMem cache entries, and SQLite reuses rolled-back IDs. Cache invalidation is correctly scheduled on transaction commit in application code, but a `TestCase` does not commit its outer transaction. Clearing the test cache in `CareerEmailTests.setUp` isolates this case. The ordered 23-test reproduction and full suite now pass.
 
@@ -122,7 +146,7 @@ Manual attention still required:
 
 ## Production deployment checklist
 
-- Obtain review approval before any deployment, push, or merge.
+- Obtain review approval before pushing this branch, merging it into `main`, or deploying.
 - The focused sitemap, canonical/redirect, local-area/service-page, and full verbose Django suites passed locally (one PostgreSQL-only test skipped).
 - Run the project’s Django system checks and inspect the final diff.
 - Deploy only after the user approves; no deployment was performed for this report.

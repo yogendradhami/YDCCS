@@ -767,7 +767,7 @@ class QuickQuoteFlowTests(TestCase):
         self, admin_email, customer_email
     ):
         response = self.post_verified(
-            "/services/oven-cleaning/",
+            "/services/oven-cleaning-adelaide/",
             self.valid_data(service="oven-cleaning"),
             HTTP_HOST="localhost",
             HTTP_X_REQUESTED_WITH="XMLHttpRequest",
@@ -783,7 +783,7 @@ class QuickQuoteFlowTests(TestCase):
         admin_email.assert_called_once()
         self.assertEqual(
             admin_email.call_args.kwargs["source_page"],
-            "http://localhost/services/oven-cleaning/",
+            "http://localhost/services/oven-cleaning-adelaide/",
         )
 
     @patch("core.views.send_customer_quote_email", return_value=True)
@@ -939,7 +939,7 @@ class QuickQuoteFlowTests(TestCase):
             ("/", "house-cleaning"),
             ("/pricing/", "office-cleaning"),
             ("/contact/", "commercial-cleaning"),
-            ("/services/oven-cleaning/", "oven-cleaning"),
+            ("/services/oven-cleaning-adelaide/", "oven-cleaning"),
             ("/local/adelaide/aberfoyle-park-5159/", "house-cleaning"),
             ("/eco-friendly-cleaning/", "eco-friendly-cleaning"),
             ("/emergency-cleaning/", "emergency-cleaning"),

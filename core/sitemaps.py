@@ -158,6 +158,10 @@ class ServiceDetailSitemap(BaseSitemap):
 
     def location(self, obj):
         service_slug = obj.slug if isinstance(obj, Service) else obj
+        # Database service records may use the legacy base slug. Keep the
+        # detail sitemap aligned with service_page canonical -adelaide URLs.
+        if isinstance(obj, Service) and not service_slug.endswith("-adelaide"):
+            service_slug = f"{service_slug}-adelaide"
         return reverse(
             "service_page",
             kwargs={"service_slug": service_slug},

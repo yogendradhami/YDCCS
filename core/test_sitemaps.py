@@ -167,6 +167,20 @@ class LocalServiceSitemapPerformanceTests(TestCase):
             ServiceDetailSitemap().lastmod("generated-static-service-adelaide")
         )
 
+    def test_base_service_record_uses_adelaide_canonical_sitemap_url(self):
+        base_service = Service(
+            slug="house-cleaning",
+            name="House Cleaning",
+            description="Professional house cleaning.",
+            overview="Professional house cleaning in Adelaide.",
+            hero_image="services/house-cleaning.jpg",
+            is_active=True,
+        )
+        self.assertEqual(
+            ServiceDetailSitemap().location(base_service),
+            "/services/house-cleaning-adelaide/",
+        )
+
     def test_lastmod_does_not_query_database_for_each_local_url(self):
         sitemap = LocalServiceSitemap()
         sitemap.items()
