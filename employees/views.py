@@ -451,8 +451,6 @@ def employee_login(request):
 
             return redirect("employee_dashboard")
 
-        messages.error(request, "❌ Invalid username/email or password.")
-
     else:
         form = EmployeeLoginForm()
 

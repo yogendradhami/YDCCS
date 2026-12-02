@@ -229,6 +229,16 @@ Manage customer support tickets, complaints, service requests and live website c
                 </div>
 
             {% endif %}
+            </div>
+
+            <button
+                type="button"
+                id="loadOlderLiveChats"
+                class="live-chat-load-older"
+                hidden
+            >
+                Load older conversations
+            </button>
 
         </aside>
 
@@ -796,6 +806,22 @@ Manage customer support tickets, complaints, service requests and live website c
 
 .no-live-chats p{
     font-size:13px;
+}
+
+.live-chat-load-older{
+    width:calc(100% - 24px);
+    margin:10px 12px;
+    padding:10px 12px;
+    border:1px solid #dbe5ef;
+    border-radius:9px;
+    background:#fff;
+    color:#153d31;
+    font-weight:700;
+    cursor:pointer;
+}
+
+.live-chat-load-older[hidden]{
+    display:none!important;
 }
 
 .live-chat-window{
@@ -2278,6 +2304,7 @@ Manage customer support tickets, complaints, service requests and live website c
     const search = document.getElementById("liveChatSearch");
     const statusFilter = document.getElementById("liveChatStatusFilter");
     const assignmentFilter = document.getElementById("liveChatAssignmentFilter");
+    const loadOlderButton = document.getElementById("loadOlderLiveChats");
     const statusLabel = document.getElementById("dashboardConnectionStatus");
     const statusDot = document.getElementById("dashboardConnectionDot");
     const lastSync = document.getElementById("dashboardLastSync");
@@ -2286,6 +2313,8 @@ Manage customer support tickets, complaints, service requests and live website c
     let reconnectTimer = null;
     let fallbackTimer = null;
     let searchTimer = null;
+    let nextCursor = null;
+    let renderedFilterKey = null;
 
     function updateConnection(state){
         window.liveChatDashboardConnected = state === "Connected";
@@ -2300,12 +2329,16 @@ Manage customer support tickets, complaints, service requests and live website c
         return ({waiting:"Waiting", active:"Active", closed:"Closed"})[status] || status;
     }
 
-    function renderList(conversations){
+    function renderList(conversations, append, preserveOlder){
         if(!list) return;
         const selected = document.querySelector(".live-chat-list-item.selected");
         const selectedId = selected && selected.dataset.chatId;
-        list.replaceChildren();
+        const olderItems = preserveOlder
+            ? [...list.querySelectorAll(".live-chat-list-item")]
+            : [];
+        if(!append) list.replaceChildren();
         if(!conversations.length){
+            if(append) return;
             const empty = document.createElement("div");
             empty.className = "no-live-chats";
             const heading = document.createElement("strong");
@@ -2316,7 +2349,13 @@ Manage customer support tickets, complaints, service requests and live website c
             list.appendChild(empty);
             return;
         }
+        const existingIds = new Set(
+            [...list.querySelectorAll(".live-chat-list-item")].map(function(item){
+                return item.dataset.chatId;
+            })
+        );
         conversations.forEach(function(chat){
+            if(existingIds.has(String(chat.id))) return;
             const button = document.createElement("button");
             button.type = "button";
             button.className = "live-chat-list-item";
@@ -2352,15 +2391,42 @@ Manage customer support tickets, complaints, service requests and live website c
                 button.appendChild(unread);
             }
             list.appendChild(button);
+            existingIds.add(String(chat.id));
+        });
+        olderItems.forEach(function(item){
+            if(!existingIds.has(item.dataset.chatId)){
+                list.appendChild(item);
+            }
         });
     }
 
-    async function refreshSupportChatList(){
+    async function refreshSupportChatList(options){
+        const append = Boolean(options && options.append && nextCursor);
+        const filterKey = JSON.stringify({
+            status: statusFilter ? statusFilter.value : "all",
+            assigned: assignmentFilter ? assignmentFilter.value : "all",
+            q: search ? search.value.trim() : ""
+        });
+        const preserveOlder = !append && filterKey === renderedFilterKey;
+        const previousCursor = nextCursor;
+        const cursor = append ? nextCursor : null;
+        if(!append && !preserveOlder){
+            nextCursor = null;
+            if(loadOlderButton){
+                loadOlderButton.hidden = true;
+                loadOlderButton.disabled = true;
+            }
+        }
         const params = new URLSearchParams({
             status: statusFilter ? statusFilter.value : "all",
             assigned: assignmentFilter ? assignmentFilter.value : "all",
             q: search ? search.value.trim() : ""
         });
+        if(cursor){
+            params.set("before_updated_at", cursor.updated_at);
+            params.set("before_id", String(cursor.id));
+        }
+        if(append && loadOlderButton) loadOlderButton.disabled = true;
         try{
             const response = await fetch(
                 "{% url 'live_chat_list' %}?" + params.toString(),
@@ -2369,9 +2435,20 @@ Manage customer support tickets, complaints, service requests and live website c
             if(!response.ok) throw new Error("Conversation list request failed");
             const data = await response.json();
             if(!data.success) throw new Error("Conversation list was unavailable");
-            renderList(data.conversations);
+            renderList(data.conversations, append, preserveOlder);
+            renderedFilterKey = filterKey;
+            nextCursor = preserveOlder && previousCursor
+                ? previousCursor
+                : data.next_cursor;
+            if(loadOlderButton){
+                loadOlderButton.hidden = !nextCursor;
+                loadOlderButton.disabled = false;
+            }
             const listCount = document.getElementById("liveChatListCount");
-            if(listCount) listCount.textContent = data.conversations.length + (data.has_more ? "+" : "");
+            const loadedCount = list
+                ? list.querySelectorAll(".live-chat-list-item").length
+                : data.conversations.length;
+            if(listCount) listCount.textContent = loadedCount + (data.has_more || nextCursor ? "+" : "");
             const values = {
                 waiting: data.counts.waiting,
                 active: data.counts.active,
@@ -2387,6 +2464,7 @@ Manage customer support tickets, complaints, service requests and live website c
             if(lastSync) lastSync.textContent = "Last synchronized " + new Date().toLocaleTimeString();
         }catch(error){
             if(statusLabel) statusLabel.textContent = "Connection degraded — retrying";
+            if(loadOlderButton) loadOlderButton.disabled = false;
         }
     }
     window.refreshSupportChatList = refreshSupportChatList;
@@ -2397,6 +2475,11 @@ Manage customer support tickets, complaints, service requests and live website c
             if(button && window.loadSupportConversation){
                 window.loadSupportConversation(button.dataset.chatId);
             }
+        });
+    }
+    if(loadOlderButton){
+        loadOlderButton.addEventListener("click", function(){
+            refreshSupportChatList({append:true});
         });
     }
     [statusFilter, assignmentFilter].forEach(function(control){

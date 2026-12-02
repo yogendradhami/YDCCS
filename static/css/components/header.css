@@ -1472,6 +1472,38 @@ body {
     color: var(--yd-primary);
 }
 
+.yd-search-results.is-query {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.yd-search-results.is-query a {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 13px;
+}
+
+.yd-search-results.is-query a small {
+    color: #64748b;
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+.yd-search-results.is-query .yd-search-all-results {
+    align-items: center;
+    border-top: 1px solid #e2e8f0;
+    color: var(--yd-primary);
+    font-weight: 700;
+}
+
+.yd-search-status {
+    grid-column: 1 / -1;
+    margin: 0;
+    padding: 12px;
+    color: #475569;
+    font-size: 13px;
+}
+
 
 /* =========================================================
    MOBILE OVERLAY

@@ -6,8 +6,11 @@ from datetime import timedelta
 
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
+from django.conf import settings
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
+from django.core.mail import EmailMultiAlternatives
+from django.template.loader import render_to_string
 from django.core.validators import validate_email
 from django.db import DatabaseError, transaction
 from django.utils import timezone
@@ -40,6 +43,77 @@ INACTIVITY_TIMEOUT_MINUTES = 10
 INACTIVITY_CHECK_INTERVAL_SECONDS = 60
 
 logger = logging.getLogger(__name__)
+_company_chat_email_tasks = set()
+
+
+def _email_company_about_new_live_chat(conversation, sender_name, message):
+    recipient = getattr(settings, "ADMIN_EMAIL", "").strip()
+    if not recipient:
+        logger.error(
+            "Live chat notification email was not sent: ADMIN_EMAIL is not configured."
+        )
+        return
+
+    customer_name = conversation.name or sender_name or "Website Visitor"
+    body = (
+        "A visitor sent the first message in a new website live chat.\n\n"
+        f"Conversation: #{conversation.pk}\n"
+        f"Name: {customer_name}\n"
+        f"Email: {conversation.email or 'Not provided'}\n"
+        f"Phone: {conversation.phone or 'Not provided'}\n\n"
+        "Message:\n"
+        f"{message}\n\n"
+        "Open the conversation in the support dashboard:\n"
+        f"{settings.SITE_URL.rstrip('/')}/dashboard/support/"
+    )
+    try:
+        html_body = render_to_string(
+            "emails/support/new_live_chat.html",
+            {
+                "conversation_id": conversation.pk,
+                "customer_name": customer_name,
+                "customer_email": conversation.email or "Not provided",
+                "customer_phone": conversation.phone or "Not provided",
+                "message": message,
+                "support_url": (
+                    f"{settings.SITE_URL.rstrip('/')}/dashboard/support/"
+                ),
+            },
+        )
+        email = EmailMultiAlternatives(
+            subject="New website live chat | YD Commercial Cleaning Services",
+            body=body,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            to=[recipient],
+            reply_to=[conversation.email] if conversation.email else [],
+        )
+        email.attach_alternative(html_body, "text/html")
+        sent_count = email.send(fail_silently=False)
+    except Exception:
+        logger.exception(
+            "Unable to email company about live chat conversation %s.",
+            conversation.pk,
+        )
+        return
+
+    if sent_count != 1:
+        logger.error(
+            "Live chat notification email was not accepted for conversation %s.",
+            conversation.pk,
+        )
+
+
+def _schedule_company_chat_email(conversation, sender_name, message):
+    task = asyncio.get_running_loop().run_in_executor(
+        None,
+        _email_company_about_new_live_chat,
+        conversation,
+        sender_name,
+        message,
+    )
+    _company_chat_email_tasks.add(task)
+    task.add_done_callback(_company_chat_email_tasks.discard)
+    return task
 
 
 class LiveChatConsumer(
@@ -989,7 +1063,7 @@ class LiveChatConsumer(
             )
 
             try:
-                message_record_id = await self.save_message(
+                message_record_id, _ = await self.save_message(
                     conversation.id,
                     "staff",
                     sender_name,
@@ -1092,9 +1166,8 @@ class LiveChatConsumer(
                 return
 
             try:
-                message_record_id = await self.save_message(
-                    conversation.id,
-                    "customer",
+                message_record_id = await self.save_customer_message(
+                    conversation,
                     sender_name,
                     message,
                 )
@@ -2036,7 +2109,7 @@ class LiveChatConsumer(
         if conversation.mode != "ai":
             return
         try:
-            message_record_id = await self.save_message(
+            message_record_id, _ = await self.save_message(
                 conversation.id,
                 "bot",
                 "YD Cleaning Assistant",
@@ -2207,6 +2280,27 @@ class LiveChatConsumer(
     # SAVE MESSAGE
     # =====================================================
 
+    async def save_customer_message(self, conversation, sender_name, message):
+        message_record_id, notify_company = await self.save_message(
+            conversation.id,
+            "customer",
+            sender_name,
+            message,
+        )
+        if notify_company:
+            try:
+                self._company_notification_task = _schedule_company_chat_email(
+                    conversation,
+                    sender_name,
+                    message,
+                )
+            except RuntimeError:
+                logger.exception(
+                    "Unable to schedule live chat email notification for conversation %s.",
+                    conversation.pk,
+                )
+        return message_record_id
+
     @database_sync_to_async
     def save_message(
         self,
@@ -2218,6 +2312,7 @@ class LiveChatConsumer(
     ):
         from notifications.utils import notify_admins
 
+        notify_company = False
         with transaction.atomic():
             conversation = (
                 LiveChatConversation.objects.select_for_update().get(
@@ -2235,6 +2330,12 @@ class LiveChatConsumer(
                 )
             if sender_type == "bot" and conversation.mode != "ai":
                 raise ValueError("AI responses are no longer enabled for this conversation.")
+
+            if sender_type == "customer":
+                notify_company = not LiveChatMessage.objects.filter(
+                    conversation=conversation,
+                    sender_type="customer",
+                ).exists()
 
             saved_message = LiveChatMessage.objects.create(
                 conversation=conversation,
@@ -2256,7 +2357,8 @@ class LiveChatConsumer(
                     "support",
                     "/dashboard/support/",
                 )
-            return saved_message.pk
+
+        return saved_message.pk, notify_company
 
     # =====================================================
     # TAKEOVER

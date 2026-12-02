@@ -64,6 +64,13 @@ if IS_PRODUCTION and DEBUG:
         "DJANGO_DEBUG=True is not allowed when IS_PRODUCTION=True."
     )
 
+# Keep lockout enabled outside local DEBUG mode; production cannot disable it.
+LOGIN_LOCKOUT_ENABLED = (
+    True
+    if IS_PRODUCTION or not DEBUG
+    else env.bool("LOGIN_LOCKOUT_ENABLED", default=True)
+)
+
 _configured_site_url = env.str(
     "SITE_URL",
     default="https://ydcleaning.com.au",

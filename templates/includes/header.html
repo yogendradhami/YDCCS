@@ -1248,24 +1248,26 @@
 
     <div class="yd-search-inner">
 
-        <div class="yd-search-input-wrapper">
-
+        <form
+            class="yd-search-input-wrapper"
+            id="siteSearchForm"
+            action="{% url 'site_search' %}"
+            method="get"
+            role="search"
+        >
             <span>⌕</span>
-
             <input
-
-                type="text"
-
+                type="search"
                 id="siteSearchInput"
-
+                name="q"
                 placeholder="Search YD Cleaning..."
-
                 autocomplete="off"
-
+                aria-label="Search all public website content"
+                aria-autocomplete="list"
+                aria-controls="siteSearchResults"
+                aria-expanded="false"
             >
-
             <button
-
                 type="button"
 
                 id="siteSearchClose"
@@ -1275,19 +1277,16 @@
             >
 
                 ×
-
             </button>
-
-        </div>
+        </form>
 
 
 
         <div
 
             class="yd-search-results"
-
             id="siteSearchResults"
-
+            aria-live="polite"
         >
 
             <a href="/">Home</a>
@@ -1963,54 +1962,137 @@
 
 
 
-    /* SEARCH FILTER */
+    /* SEARCH SUGGESTIONS */
 
-    if (searchInput) {
+    const searchResults =
+        document.getElementById("siteSearchResults");
+    const defaultSearchItems = searchResults
+        ? Array.from(searchResults.children).map(function(item) {
+            return item.cloneNode(true);
+        })
+        : [];
+    let searchDebounceTimer = null;
+    let searchController = null;
+    let searchRequestId = 0;
+
+    function renderSearchMessage(message) {
+        if (!searchResults) return;
+        searchResults.classList.add("is-query");
+        const status = document.createElement("p");
+        status.className = "yd-search-status";
+        status.textContent = message;
+        searchResults.replaceChildren(status);
+        if (searchInput) {
+            searchInput.setAttribute("aria-expanded", "true");
+        }
+    }
+
+    function renderDefaultSearchItems() {
+        if (!searchResults) return;
+        searchResults.classList.remove("is-query");
+        searchResults.replaceChildren(
+            ...defaultSearchItems.map(function(item) {
+                return item.cloneNode(true);
+            })
+        );
+        if (searchInput) {
+            searchInput.setAttribute("aria-expanded", "false");
+        }
+    }
+
+    function renderSearchSuggestions(data, query) {
+        if (!searchResults) return;
+        searchResults.classList.add("is-query");
+        searchResults.replaceChildren();
+
+        if (!data.results.length) {
+            renderSearchMessage("No matching pages or content found.");
+            return;
+        }
+
+        data.results.forEach(function(result) {
+            const link = document.createElement("a");
+            link.href = result.url;
+            const title = document.createElement("strong");
+            title.textContent = result.title;
+            const detail = document.createElement("small");
+            detail.textContent = result.category + " · " + result.snippet;
+            link.append(title, detail);
+            searchResults.appendChild(link);
+        });
+
+        const allResults = document.createElement("a");
+        const parameters = new URLSearchParams({q: query});
+        allResults.href = "{% url 'site_search' %}?" + parameters.toString();
+        allResults.className = "yd-search-all-results";
+        allResults.textContent = "View all " + data.total + " results";
+        searchResults.appendChild(allResults);
+
+        if (searchInput) {
+            searchInput.setAttribute("aria-expanded", "true");
+        }
+    }
+
+    if (searchInput && searchResults) {
 
         searchInput.addEventListener(
-
             "input",
-
             function () {
+                const query = this.value.trim();
+                searchRequestId += 1;
+                const requestId = searchRequestId;
+                window.clearTimeout(searchDebounceTimer);
+                if (searchController) {
+                    searchController.abort();
+                    searchController = null;
+                }
 
-                const query =
+                if (!query) {
+                    renderDefaultSearchItems();
+                    return;
+                }
+                if (query.length < 2) {
+                    renderSearchMessage("Enter at least two characters to search.");
+                    return;
+                }
 
-                    this.value.trim().toLowerCase();
-
-                const results =
-
-                    document.querySelectorAll(
-
-                        "#siteSearchResults a"
-
-                    );
-
-                results.forEach(function (item) {
-
-                    const text =
-
-                        item.textContent
-
-                            .trim()
-
-                            .toLowerCase();
-
-                    if (!query || text.includes(query)) {
-
-                        item.style.display = "";
-
-                    } else {
-
-                        item.style.display = "none";
-
+                renderSearchMessage("Searching the website...");
+                searchDebounceTimer = window.setTimeout(async function() {
+                    searchController = new AbortController();
+                    try {
+                        const parameters = new URLSearchParams({q: query});
+                        const response = await fetch(
+                            "{% url 'site_search_suggestions' %}?" + parameters.toString(),
+                            {
+                                credentials: "same-origin",
+                                cache: "no-store",
+                                signal: searchController.signal
+                            }
+                        );
+                        if (!response.ok) {
+                            throw new Error("Search request failed (" + response.status + ").");
+                        }
+                        const data = await response.json();
+                        if (!data.success || !Array.isArray(data.results)) {
+                            throw new Error("Search results are unavailable.");
+                        }
+                        if (
+                            requestId === searchRequestId
+                            && searchInput.value.trim() === query
+                        ) {
+                            renderSearchSuggestions(data, query);
+                        }
+                    } catch (error) {
+                        if (error.name !== "AbortError" && requestId === searchRequestId) {
+                            console.error("Site search failed:", error);
+                            renderSearchMessage(
+                                "Search is temporarily unavailable. Press Enter to try the full results page."
+                            );
+                        }
                     }
-
-                });
-
+                }, 250);
             }
-
         );
-
     }
 
 

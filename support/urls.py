@@ -5,6 +5,7 @@ from .views import (
     customer_tickets,
     live_chat_close,
     live_chat_detail,
+    live_chat_history,
     live_chat_takeover,
     submit_chat_enquiry,
     support_dashboard,
@@ -67,6 +68,11 @@ urlpatterns = [
         "chat/session-token/",
         live_chat_session_token,
         name="live_chat_session_token",
+    ),
+    path(
+        "chat/history/",
+        live_chat_history,
+        name="live_chat_history",
     ),
 
     # =====================================================

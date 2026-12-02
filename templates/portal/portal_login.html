@@ -19,15 +19,21 @@ Customer Login | YD Commercial Cleaning
             <form method="POST">
                 {% csrf_token %}
 
+                {% if form.non_field_errors %}
+                    <div class="text-danger login-feedback" role="alert" aria-live="polite">
+                        {{ form.non_field_errors }}
+                    </div>
+                {% endif %}
+
                 <div class="form-group">
-                    <label>Email Address</label>
+                    <label for="{{ form.username.id_for_label }}">Email Address</label>
                     {{ form.username }}
                     <div class="text-danger">{{ form.username.errors }}</div>
                 </div>
 
                 <div class="form-group">
-                    <label>Password</label>
-                    {{ form.password }}
+                    <label for="{{ form.password.id_for_label }}">Password</label>
+                    {% include "partials/password_input_with_toggle.html" %}
                     <div class="text-danger">{{ form.password.errors }}</div>
                 </div>
 

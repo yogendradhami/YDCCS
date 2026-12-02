@@ -605,8 +605,12 @@ def _security_checks():
     checks = [
         {
             "name": "Login lockout",
-            "status": "pass",
-            "detail": "Five failed attempts trigger a 30-minute account lock.",
+            "status": "pass" if settings.LOGIN_LOCKOUT_ENABLED else "warning",
+            "detail": (
+                "Ten failed attempts trigger a 30-minute account lock."
+                if settings.LOGIN_LOCKOUT_ENABLED
+                else "Disabled in this non-production environment; enabled in production."
+            ),
         },
         {
             "name": "Password length",

@@ -35,7 +35,7 @@
                         {% if row.admin_blocked and row.pending_email_verification %}<small>Verification is also pending.</small>{% endif %}
                         {% if managed_user.is_superuser %}<small>Superuser account</small>{% elif managed_user.is_staff %}<small>Dashboard access</small>{% endif %}
                     </td>
-                    <td>{% if row.lock %}<span class="workspace-badge danger">Locked</span><small>Until {{ row.lock.locked_until|date:"d M Y, H:i" }}</small>{% else %}<span class="workspace-badge neutral">No active lock</span>{% endif %}</td>
+                    <td>{% if row.lock %}<span class="workspace-badge danger">Locked</span><small>{{ row.lock.failure_count }} failed attempts · until {{ row.lock.locked_until|date:"d M Y, H:i" }}</small>{% else %}<span class="workspace-badge neutral">No active lock</span>{% endif %}</td>
                     <td>
                         {% if not managed_user.is_superuser or request.user.is_superuser %}
                             <div class="workspace-inline-actions"><a class="workspace-button secondary" href="{% url 'security_user_edit' managed_user.id %}">Edit position</a>
@@ -51,7 +51,7 @@
                             {% elif not row.pending_email_verification %}
                                 <form method="post" action="{% url 'security_user_access_action' managed_user.id 'unblock' %}">{% csrf_token %}<button class="workspace-button" type="submit">Unblock</button></form>
                             {% endif %}
-                            {% if row.lock %}<form method="post" action="{% url 'security_user_access_action' managed_user.id 'clear-lock' %}">{% csrf_token %}<button class="workspace-button warning" type="submit">Clear 30-minute lock</button></form>{% endif %}</div>
+                            {% if row.lock %}<form method="post" action="{% url 'security_user_access_action' managed_user.id 'clear-lock' %}">{% csrf_token %}<button class="workspace-button warning" type="submit" onclick="return confirm('Only unlock this account after verifying that the request is from its legitimate user. Continue?');">Unlock login</button></form>{% endif %}</div>
                         {% endif %}
                     </td>
                 </tr>

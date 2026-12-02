@@ -1,0 +1,81 @@
+{% extends "emails/base.html" %}
+
+{% block email_title %}New website live chat | YD Commercial Cleaning Services{% endblock %}
+
+{% block preheader %}
+A website visitor has started a live chat with YD Commercial Cleaning Services.
+{% endblock %}
+
+{% block eyebrow %}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+    <tr>
+        <td style="color:#39745d;font-size:11px;line-height:16px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;">
+            Live chat notification
+        </td>
+    </tr>
+</table>
+{% endblock %}
+
+{% block content %}
+<div style="font-family:Arial,Helvetica,sans-serif;">
+    <h1 style="margin:0 0 16px;font-size:28px;line-height:36px;color:#0b2c24;">
+        A visitor started a live chat
+    </h1>
+
+    <p style="margin:0 0 22px;font-size:15px;line-height:26px;color:#4d5b56;">
+        A new website conversation needs attention. You can reply from the support dashboard.
+    </p>
+
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+           style="width:100%;margin:0 0 20px;background:#f0f6f2;border:1px solid #dce9e0;border-radius:10px;">
+        <tr>
+            <td style="padding:20px 22px;">
+                <p style="margin:0 0 10px;font-size:12px;line-height:18px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#39745d;">
+                    Visitor details
+                </p>
+                <p style="margin:0 0 8px;font-size:14px;line-height:23px;color:#53645b;">
+                    <strong style="color:#0b2c24;">Conversation:</strong> #{{ conversation_id }}
+                </p>
+                <p style="margin:0 0 8px;font-size:14px;line-height:23px;color:#53645b;">
+                    <strong style="color:#0b2c24;">Name:</strong> {{ customer_name }}
+                </p>
+                <p style="margin:0 0 8px;font-size:14px;line-height:23px;color:#53645b;">
+                    <strong style="color:#0b2c24;">Email:</strong> {{ customer_email }}
+                </p>
+                <p style="margin:0;font-size:14px;line-height:23px;color:#53645b;">
+                    <strong style="color:#0b2c24;">Phone:</strong> {{ customer_phone }}
+                </p>
+            </td>
+        </tr>
+    </table>
+
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+           style="width:100%;margin:0 0 24px;background:#ffffff;border:1px solid #e1e9e3;border-radius:8px;">
+        <tr>
+            <td style="padding:20px 22px;">
+                <p style="margin:0 0 8px;font-size:14px;line-height:22px;font-weight:700;color:#0b2c24;">
+                    First message
+                </p>
+                <p style="margin:0;font-size:14px;line-height:24px;color:#53645b;overflow-wrap:anywhere;">
+                    {{ message|linebreaksbr }}
+                </p>
+            </td>
+        </tr>
+    </table>
+
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;">
+        <tr>
+            <td align="left" style="border-radius:8px;background:#174b3d;">
+                <a href="{{ support_url }}"
+                   style="display:inline-block;padding:13px 22px;color:#fff;background:#174b3d;border-radius:8px;font-size:14px;line-height:20px;font-weight:700;text-decoration:none;">
+                    Open support dashboard
+                </a>
+            </td>
+        </tr>
+    </table>
+
+    <p style="margin:0;font-size:14px;line-height:24px;color:#66736e;">
+        YD Commercial Cleaning Services
+    </p>
+</div>
+{% endblock %}

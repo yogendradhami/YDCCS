@@ -1,0 +1,62 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static %}
+
+{% block extrastyle %}
+    {{ block.super }}
+    <link rel="stylesheet" href="{% static 'css/components/password-toggle.css' %}">
+    <style>
+        #login-form .password-input-wrap {
+            width: 100%;
+        }
+
+        #login-form .password-input-wrap input,
+        #login-form input[name="username"] {
+            box-sizing: border-box;
+            width: 100%;
+        }
+
+        .admin-login-feedback {
+            margin-bottom: 16px;
+            padding: 12px 14px;
+            border-left: 4px solid #ba2121;
+            background: #fff3f3;
+            color: #7d1717;
+        }
+
+        .admin-login-feedback ul {
+            margin: 0;
+            padding-left: 18px;
+        }
+    </style>
+{% endblock %}
+
+{% block bodyclass %}{{ block.super }} login{% endblock %}
+
+{% block content %}
+    <div id="content-main">
+        {% if form.non_field_errors %}
+            <div class="admin-login-feedback" role="alert" aria-live="polite">
+                {{ form.non_field_errors }}
+            </div>
+        {% endif %}
+
+        <form action="{{ app_path }}" method="post" id="login-form">
+            {% csrf_token %}
+            <div class="form-row">
+                {{ form.username.errors }}
+                <label for="{{ form.username.id_for_label }}">{% translate "Username:" %}</label>
+                {{ form.username }}
+            </div>
+            <div class="form-row">
+                {{ form.password.errors }}
+                <label for="{{ form.password.id_for_label }}">{% translate "Password:" %}</label>
+                {% include "partials/password_input_with_toggle.html" %}
+            </div>
+            <input type="hidden" name="next" value="{{ next }}">
+            <div class="submit-row">
+                <input type="submit" value="{% translate 'Log in' %}">
+            </div>
+        </form>
+    </div>
+    <script defer src="{% static 'js/password-visibility.js' %}"></script>
+{% endblock %}

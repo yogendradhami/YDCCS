@@ -1,9 +1,114 @@
 from django import forms
+from django.conf import settings
+from django.contrib.admin.forms import AdminAuthenticationForm
+from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.models import Group, Permission, User
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
+from django.utils import timezone
 
+from .models import LoginAttemptState
+from .services import (
+    LOGIN_LOCKOUT_THRESHOLD,
+    find_user_for_login,
+    identifier_digest,
+    login_lock_state,
+)
 from .signals import SAFE_PERMISSION_APPS
+
+
+def _configure_login_widgets(form):
+    if "username" in form.fields:
+        form.fields["username"].widget.attrs.update(
+            {
+                "class": form.fields["username"].widget.attrs.get(
+                    "class",
+                    "secure-login-input",
+                ),
+                "autocomplete": "username",
+                "autocapitalize": "none",
+                "spellcheck": "false",
+            }
+        )
+    if "password" in form.fields:
+        form.fields["password"].widget.attrs.update(
+            {
+                "class": form.fields["password"].widget.attrs.get(
+                    "class",
+                    "secure-login-input",
+                ),
+                "autocomplete": "current-password",
+            }
+        )
+
+
+def _invalid_login_feedback(form):
+    identifier = str(
+        form.data.get(form.add_prefix("username"), "")
+    ).strip()
+    message = "Invalid username or password."
+    if not identifier or not settings.LOGIN_LOCKOUT_ENABLED:
+        return message
+
+    user = find_user_for_login(identifier)
+    canonical_identifier = user.get_username() if user else identifier
+    _, lock_state = login_lock_state(canonical_identifier)
+    if lock_state and lock_state.locked_until:
+        retry_time = timezone.localtime(
+            lock_state.locked_until
+        ).strftime("%d %b %Y at %H:%M %Z")
+        return (
+            "Sign-in is temporarily unavailable after repeated failed "
+            f"attempts. Try again after {retry_time}."
+        )
+
+    state = LoginAttemptState.objects.filter(
+        identifier_hash=identifier_digest(canonical_identifier)
+    ).first()
+    failure_count = state.failure_count if state else 0
+    remaining = max(0, LOGIN_LOCKOUT_THRESHOLD - failure_count)
+    if remaining:
+        attempt_word = (
+            "attempt remains"
+            if remaining == 1
+            else "attempts remain"
+        )
+        return (
+            "Invalid username or password. "
+            f"{remaining} {attempt_word} before sign-in is "
+            "temporarily locked for 30 minutes."
+        )
+    return message
+
+
+def _clean_with_lockout_feedback(form, clean):
+    try:
+        return clean()
+    except ValidationError as error:
+        if "invalid_login" not in {item.code for item in error.error_list}:
+            raise
+        raise ValidationError(
+            _invalid_login_feedback(form),
+            code="invalid_login",
+        ) from error
+
+
+class LockoutAuthenticationForm(AuthenticationForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        _configure_login_widgets(self)
+
+    def clean(self):
+        return _clean_with_lockout_feedback(self, super().clean)
+
+
+class AdminLockoutAuthenticationForm(AdminAuthenticationForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        _configure_login_widgets(self)
+
+    def clean(self):
+        return _clean_with_lockout_feedback(self, super().clean)
 
 
 class ManagedUserCreateForm(forms.Form):

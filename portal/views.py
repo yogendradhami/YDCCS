@@ -14,7 +14,6 @@
 from django.contrib import messages
 from django.contrib.auth import login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.models import User
 from django.core.mail import send_mail
 from django.conf import settings
@@ -40,6 +39,7 @@ from reports.models import CleaningReport
 from security.models import UserAccessBlock
 
 from .forms import (
+    CustomerLoginForm,
     CustomerPasswordForm,
     CustomerProfileForm,
     CustomerRegisterForm,
@@ -160,7 +160,7 @@ def verify_customer_email(request, token):
 def portal_login(request):
     # Customer login view.
     if request.method == "POST":
-        form = AuthenticationForm(request, data=request.POST)
+        form = CustomerLoginForm(request, data=request.POST)
 
         if form.is_valid():
             user = form.get_user()
@@ -183,10 +183,8 @@ def portal_login(request):
             login(request, user)
             return redirect("portal_dashboard")
 
-        messages.error(request, "❌ Invalid username or password.")
-
     else:
-        form = AuthenticationForm()
+        form = CustomerLoginForm()
 
     return render(request, "portal/portal_login.html", {"form": form})
 

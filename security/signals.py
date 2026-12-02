@@ -1,8 +1,11 @@
 from django.contrib.auth.models import Group, Permission, User
 from django.db.models.signals import post_migrate
+from django.db.models.signals import post_save
 from django.db.models.signals import pre_save
 from django.dispatch import receiver
 from django.core.exceptions import ValidationError
+
+from .services import clear_login_failures
 
 
 ROLE_APP_LABELS = {
@@ -206,4 +209,15 @@ def prevent_duplicate_account_email(sender, instance, **kwargs):
         raise ValidationError({"email": "An account already uses this email address."})
 
     instance.email = email
+
+
+@receiver(post_save, sender=User)
+def clear_stale_login_lock_for_new_account(
+    sender,
+    instance,
+    created,
+    **kwargs,
+):
+    if sender is User and created:
+        clear_login_failures(instance.get_username())
 

@@ -1,15 +1,12 @@
 import logging
-from datetime import timedelta
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.backends import ModelBackend
-from django.db.models import Q
-from django.utils import timezone
 
-from .models import LoginAttemptState
 from .services import (
     clear_login_failures,
-    identifier_digest,
+    find_user_for_login,
     login_lock_state,
     record_failed_login,
     record_security_event,
@@ -28,34 +25,28 @@ class LockoutModelBackend(ModelBackend):
         if not identifier or password is None:
             return None
 
-        account = UserModel._default_manager.filter(
-            Q(**{f"{UserModel.USERNAME_FIELD}__iexact": identifier})
-        ).first()
-        if account is None and "@" in identifier:
-            account = UserModel._default_manager.filter(
-                email__iexact=identifier,
-            ).first()
-
+        account = find_user_for_login(identifier)
         canonical_identifier = account.get_username() if account else identifier
-        identifier_key, lock_state = login_lock_state(canonical_identifier)
-        if lock_state:
-            # Limit repeated lockout records to one event per identifier/IP
-            # every 10 minutes while keeping each request blocked.
-            from .services import limit_cache_counter
+        if settings.LOGIN_LOCKOUT_ENABLED:
+            identifier_key, lock_state = login_lock_state(canonical_identifier)
+            if lock_state:
+                # Limit repeated lockout records to one event per identifier/IP
+                # every 10 minutes while keeping each request blocked.
+                from .services import limit_cache_counter
 
-            if limit_cache_counter(
-                f"security:locked-login:{identifier_key}",
-                1,
-                600,
-            ):
-                record_security_event(
-                    "locked_login",
-                    "A login attempt was rejected while the account lock was active.",
-                    request=request,
-                    severity="medium",
-                    identifier_hash=identifier_key,
-                )
-            return None
+                if limit_cache_counter(
+                    f"security:locked-login:{identifier_key}",
+                    1,
+                    600,
+                ):
+                    record_security_event(
+                        "locked_login",
+                        "A login attempt was rejected while the account lock was active.",
+                        request=request,
+                        severity="medium",
+                        identifier_hash=identifier_key,
+                    )
+                return None
 
         auth_username = account.get_username() if account else identifier
         authenticated_user = super().authenticate(
@@ -73,15 +64,16 @@ class LockoutModelBackend(ModelBackend):
             clear_login_failures(canonical_identifier)
             return authenticated_user
 
-        _, locked_until, is_new_lock = record_failed_login(
-            canonical_identifier,
-            request,
-        )
-        if is_new_lock:
-            logger.warning(
-                "Login lockout activated for identifier hash %s until %s",
-                identifier_key,
-                locked_until,
+        if settings.LOGIN_LOCKOUT_ENABLED:
+            identifier_key, locked_until, is_new_lock = record_failed_login(
+                canonical_identifier,
+                request,
             )
+            if is_new_lock:
+                logger.warning(
+                    "Login lockout activated for identifier hash %s until %s",
+                    identifier_key,
+                    locked_until,
+                )
         return None
 

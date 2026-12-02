@@ -1,9 +1,11 @@
 from asgiref.sync import async_to_sync
 from datetime import timedelta
 from django.contrib.auth.models import User
+from django.core import mail
 from django.core.management import call_command, CommandError
 from django.db import DatabaseError
 from django.test import TestCase, TransactionTestCase, override_settings
+from django.urls import reverse
 from django.utils import timezone
 from io import StringIO
 from unittest.mock import AsyncMock, patch
@@ -106,6 +108,49 @@ class LiveChatConversationTests(TestCase):
 				sender_type="customer",
 				message="Please call me about a private issue.",
 			).exists()
+		)
+
+	@override_settings(
+		ADMIN_EMAIL="company@example.com",
+		DEFAULT_FROM_EMAIL="notifications@example.com",
+		SITE_URL="https://ydcleaning.com.au",
+	)
+	def test_first_public_chat_message_emails_company_once(self):
+		mail.outbox.clear()
+		conversation = LiveChatConversation.objects.create(
+			name="Website Visitor",
+			email="customer@example.com",
+			phone="0400 123 456",
+			session_key="company-email-session",
+		)
+		consumer = LiveChatConsumer()
+
+		async def submit_messages():
+			await consumer.save_customer_message(
+				conversation,
+				"Website Visitor",
+				"I need a commercial cleaning quote.",
+			)
+			await consumer._company_notification_task
+			await consumer.save_customer_message(
+				conversation,
+				"Website Visitor",
+				"Please contact me tomorrow.",
+			)
+
+		async_to_sync(submit_messages)()
+
+		self.assertEqual(len(mail.outbox), 1)
+		notification = mail.outbox[0]
+		self.assertEqual(notification.to, ["company@example.com"])
+		self.assertEqual(notification.reply_to, ["customer@example.com"])
+		self.assertIn(f"#{conversation.pk}", notification.body)
+		self.assertIn("commercial cleaning quote", notification.body)
+		self.assertIn("/dashboard/support/", notification.body)
+		self.assertEqual(len(notification.alternatives), 1)
+		self.assertIn(
+			"Open support dashboard",
+			notification.alternatives[0][0],
 		)
 
 	def test_staff_message_does_not_notify_dashboard(self):
@@ -349,7 +394,7 @@ class LiveChatConversationTests(TestCase):
 		consumer.scope = {"user": None}
 		consumer.send_json = AsyncMock()
 		consumer.check_inactivity = AsyncMock(return_value=False)
-		consumer.save_message = AsyncMock()
+		consumer.save_message = AsyncMock(return_value=(1, False))
 		consumer.conversation_id = conversation.id
 		consumer.channel_layer = type(
 			"ChannelLayer",
@@ -405,7 +450,7 @@ class LiveChatConversationTests(TestCase):
 			consumer.scope = {"user": None}
 			consumer.send_json = AsyncMock()
 			consumer.check_inactivity = AsyncMock(return_value=False)
-			consumer.save_message = AsyncMock()
+			consumer.save_message = AsyncMock(return_value=(1, False))
 			consumer.conversation_id = conversation.id
 			consumer.channel_layer = type(
 				"ChannelLayer",
@@ -798,6 +843,100 @@ class LiveChatConversationTests(TestCase):
 			).exists()
 		)
 
+	def test_customer_chat_history_is_session_scoped_and_supports_incremental_reads(self):
+		self.client.get(reverse("live_chat_session_token"))
+		session_key = self.client.session["live_chat_session_key"]
+		conversation = LiveChatConversation.objects.create(
+			name="Website Visitor",
+			session_key=session_key,
+		)
+		first = LiveChatMessage.objects.create(
+			conversation=conversation,
+			sender_type="customer",
+			message="I need a quote.",
+		)
+		reply = LiveChatMessage.objects.create(
+			conversation=conversation,
+			sender_type="staff",
+			sender_name="Support Agent",
+			message="We can help with that.",
+		)
+		other_conversation = LiveChatConversation.objects.create(
+			name="Another visitor",
+			session_key="another-browser-session",
+		)
+		LiveChatMessage.objects.create(
+			conversation=other_conversation,
+			sender_type="staff",
+			message="This must stay private.",
+		)
+
+		response = self.client.get(reverse("live_chat_history"))
+
+		self.assertEqual(response.status_code, 200)
+		self.assertEqual(
+			[item["id"] for item in response.json()["messages"]],
+			[first.pk, reply.pk],
+		)
+		self.assertNotIn(
+			"This must stay private.",
+			[message["message"] for message in response.json()["messages"]],
+		)
+
+		response = self.client.get(
+			reverse("live_chat_history"),
+			{"after_id": first.pk},
+		)
+		self.assertEqual(response.status_code, 200)
+		self.assertEqual(
+			[item["id"] for item in response.json()["messages"]],
+			[reply.pk],
+		)
+
+	def test_live_chat_list_returns_older_conversations_with_cursor(self):
+		staff = User.objects.create_user(
+			username="chat-history-list-staff",
+			is_staff=True,
+		)
+		grant_dashboard_permissions(
+			staff,
+			"support.view_livechatconversation",
+		)
+		for index in range(201):
+			LiveChatConversation.objects.create(
+				name=f"Visitor {index}",
+				session_key=f"chat-list-session-{index}",
+			)
+		self.client.force_login(staff)
+
+		response = self.client.get(reverse("live_chat_list"))
+
+		self.assertEqual(response.status_code, 200)
+		first_page = response.json()
+		self.assertEqual(len(first_page["conversations"]), 200)
+		self.assertTrue(first_page["has_more"])
+		self.assertIsNotNone(first_page["next_cursor"])
+
+		response = self.client.get(
+			reverse("live_chat_list"),
+			{
+				"before_updated_at": first_page["next_cursor"]["updated_at"],
+				"before_id": first_page["next_cursor"]["id"],
+			},
+		)
+		self.assertEqual(response.status_code, 200)
+		second_page = response.json()
+		self.assertEqual(len(second_page["conversations"]), 1)
+		self.assertFalse(second_page["has_more"])
+		self.assertIsNone(second_page["next_cursor"])
+		self.assertFalse(
+			{
+				item["id"] for item in first_page["conversations"]
+			}.intersection(
+				item["id"] for item in second_page["conversations"]
+			)
+		)
+
 
 @override_settings(
 	CHANNEL_LAYERS={"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}}
@@ -872,6 +1011,103 @@ class LiveChatRealtimeTests(TransactionTestCase):
 			).exists()
 		)
 		self.assertTrue(bot_response["message"])
+
+	def test_staff_reply_reaches_the_customer_chat_socket(self):
+		staff = User.objects.create_user(
+			username="public-chat-reply-agent",
+			is_staff=True,
+		)
+		grant_dashboard_permissions(
+			staff,
+			"support.view_livechatconversation",
+			"support.change_livechatconversation",
+		)
+		session_key = "public-chat-reply-session"
+		conversation = LiveChatConversation.objects.create(
+			name="Website Visitor",
+			session_key=session_key,
+			status="active",
+			mode="human",
+			assigned_to=staff,
+		)
+		token = signing.dumps(
+			{"session_key": session_key},
+			salt="support.live-chat.session",
+		)
+
+		async def scenario():
+			customer = WebsocketCommunicator(
+				LiveChatConsumer.as_asgi(),
+				"/ws/live-chat/",
+			)
+			customer.scope["session"] = {
+				"live_chat_session_key": session_key,
+			}
+			customer_connected, _ = await customer.connect()
+			await customer.receive_json_from()
+
+			agent = WebsocketCommunicator(
+				LiveChatConsumer.as_asgi(),
+				"/ws/live-chat/",
+			)
+			agent.scope["user"] = staff
+			agent_connected, _ = await agent.connect()
+			await agent.receive_json_from()
+
+			await customer.send_json_to(
+				{
+					"action": "customer_join",
+					"session_token": token,
+					"name": "Website Visitor",
+					"email": "",
+					"phone": "",
+				}
+			)
+			customer_joined = await customer.receive_json_from()
+			await agent.send_json_to(
+				{
+					"action": "staff_join",
+					"conversation_id": conversation.pk,
+				}
+			)
+			agent_joined = await agent.receive_json_from()
+			await agent.send_json_to(
+				{
+					"action": "staff_message",
+					"conversation_id": conversation.pk,
+					"message": "I can help with that request.",
+				}
+			)
+			customer_reply = await customer.receive_json_from()
+			agent_reply = await agent.receive_json_from()
+			await customer.disconnect()
+			await agent.disconnect()
+			return (
+				customer_connected,
+				agent_connected,
+				customer_joined,
+				agent_joined,
+				customer_reply,
+				agent_reply,
+			)
+
+		(
+			customer_connected,
+			agent_connected,
+			customer_joined,
+			agent_joined,
+			customer_reply,
+			agent_reply,
+		) = async_to_sync(scenario)()
+
+		self.assertTrue(customer_connected)
+		self.assertTrue(agent_connected)
+		self.assertEqual(customer_joined["conversation_id"], conversation.pk)
+		self.assertEqual(agent_joined["conversation_id"], conversation.pk)
+		self.assertEqual(customer_reply["type"], "message")
+		self.assertEqual(customer_reply["sender_type"], "staff")
+		self.assertEqual(customer_reply["message"], "I can help with that request.")
+		self.assertEqual(agent_reply["message_id"], customer_reply["message_id"])
 
 	def test_assigned_staff_can_join_and_send_authorized_replies(self):
 		staff = User.objects.create_user(
@@ -967,7 +1203,7 @@ class LiveChatRealtimeTests(TransactionTestCase):
 			channel_name = await layer.new_channel("support-test.")
 			await layer.group_add(DASHBOARD_GROUP, channel_name)
 			consumer = LiveChatConsumer()
-			message_id = await consumer.save_message(
+			message_id, _ = await consumer.save_message(
 				conversation.pk,
 				"customer",
 				"Visitor",

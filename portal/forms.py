@@ -9,12 +9,13 @@
 # ====================================================
 
 from django import forms
-from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm
+from django.contrib.auth.forms import PasswordChangeForm
 from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
 from django.core.validators import RegexValidator
 
 from customers.models import Customer
+from security.forms import LockoutAuthenticationForm
 
 
 class CustomerRegisterForm(forms.Form):
@@ -162,7 +163,7 @@ class CustomerRegisterForm(forms.Form):
         return cleaned_data
 
 
-class CustomerLoginForm(AuthenticationForm):
+class CustomerLoginForm(LockoutAuthenticationForm):
     # Customer login username/email field.
     username = forms.CharField(
         widget=forms.TextInput(

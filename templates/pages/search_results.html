@@ -1,0 +1,191 @@
+{% extends "base.html" %}
+
+{% block title %}Search Results | YD Commercial Cleaning{% endblock %}
+{% block meta_description %}Search cleaning services, Adelaide suburbs, guides, articles and public pages from YD Commercial Cleaning.{% endblock %}
+{% block robots_meta %}noindex, follow{% endblock %}
+
+{% block content %}
+<style>
+    .site-search-page {
+        min-height: 60vh;
+        padding: clamp(48px, 8vw, 96px) 20px;
+        background: #f5f1e8;
+    }
+
+    .site-search-inner {
+        width: min(920px, 100%);
+        margin: 0 auto;
+    }
+
+    .site-search-eyebrow {
+        color: #b69a69;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: .14em;
+        text-transform: uppercase;
+    }
+
+    .site-search-inner h1 {
+        margin: 10px 0 24px;
+        color: #153d31;
+        font-size: clamp(32px, 5vw, 54px);
+        line-height: 1.1;
+    }
+
+    .site-search-form {
+        display: flex;
+        gap: 10px;
+        padding: 8px;
+        border: 1px solid #d5d9d2;
+        border-radius: 12px;
+        background: #fff;
+        box-shadow: 0 12px 32px rgb(21 61 49 / 8%);
+    }
+
+    .site-search-form input {
+        flex: 1;
+        min-width: 0;
+        padding: 12px;
+        border: 0;
+        background: transparent;
+        color: #153d31;
+        font: inherit;
+    }
+
+    .site-search-form button {
+        padding: 12px 20px;
+        border: 0;
+        border-radius: 8px;
+        background: #153d31;
+        color: #fff;
+        font: inherit;
+        font-weight: 700;
+        cursor: pointer;
+    }
+
+    .site-search-count {
+        margin: 28px 0 14px;
+        color: #52635c;
+    }
+
+    .site-search-list {
+        display: grid;
+        gap: 12px;
+        padding: 0;
+        list-style: none;
+    }
+
+    .site-search-result {
+        padding: 20px;
+        border: 1px solid #e1e4dc;
+        border-radius: 12px;
+        background: #fff;
+    }
+
+    .site-search-result-category {
+        color: #8a734b;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: .1em;
+        text-transform: uppercase;
+    }
+
+    .site-search-result h2 {
+        margin: 6px 0;
+        font-size: 20px;
+    }
+
+    .site-search-result h2 a {
+        color: #153d31;
+        text-decoration: none;
+    }
+
+    .site-search-result h2 a:hover {
+        text-decoration: underline;
+    }
+
+    .site-search-result p {
+        margin: 8px 0 0;
+        color: #52635c;
+        line-height: 1.65;
+    }
+
+    .site-search-pagination {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 20px;
+        margin-top: 24px;
+    }
+
+    .site-search-pagination a {
+        color: #153d31;
+        font-weight: 700;
+    }
+
+    @media (max-width: 560px) {
+        .site-search-form {
+            gap: 4px;
+        }
+
+        .site-search-form button {
+            padding: 10px 12px;
+        }
+    }
+</style>
+
+<main class="site-search-page">
+    <div class="site-search-inner">
+        <p class="site-search-eyebrow">Search YD Cleaning</p>
+        <h1>Find services, suburbs and advice</h1>
+        <form class="site-search-form" action="{% url 'site_search' %}" method="get" role="search">
+            <label class="visually-hidden" for="siteSearchPageInput">Search the website</label>
+            <input
+                id="siteSearchPageInput"
+                type="search"
+                name="q"
+                value="{{ query }}"
+                placeholder="Try a service, suburb, question or topic"
+                autocomplete="off"
+            >
+            <button type="submit">Search</button>
+        </form>
+
+        {% if query %}
+            <p class="site-search-count" aria-live="polite">
+                {% if result_count %}
+                    Showing {{ results|length }} of {{ result_count }} matching results for "{{ query }}".
+                {% else %}
+                    No results found for "{{ query }}". Try another service, suburb, or phrase.
+                {% endif %}
+            </p>
+        {% else %}
+            <p class="site-search-count">Search public pages, service details, Adelaide suburbs, FAQs, guides and articles.</p>
+        {% endif %}
+
+        {% if results %}
+            <ol class="site-search-list">
+                {% for result in results %}
+                    <li class="site-search-result">
+                        <span class="site-search-result-category">{{ result.category }}</span>
+                        <h2><a href="{{ result.url }}">{{ result.title }}</a></h2>
+                        {% if result.snippet %}<p>{{ result.snippet }}</p>{% endif %}
+                    </li>
+                {% endfor %}
+            </ol>
+        {% endif %}
+
+        {% if has_previous or has_next %}
+            <nav class="site-search-pagination" aria-label="Search result pages">
+                {% if has_previous %}
+                    <a href="{% url 'site_search' %}?q={{ query|urlencode }}&amp;page={{ previous_page }}">Previous</a>
+                {% endif %}
+                <span>Page {{ page }}</span>
+                {% if has_next %}
+                    <a href="{% url 'site_search' %}?q={{ query|urlencode }}&amp;page={{ next_page }}">Next</a>
+                {% endif %}
+            </nav>
+        {% endif %}
+    </div>
+</main>
+{% endblock %}

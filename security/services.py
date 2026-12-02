@@ -4,6 +4,7 @@ import logging
 import re
 from datetime import timedelta
 
+from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.db import IntegrityError, transaction
 from django.utils import timezone
@@ -12,13 +13,30 @@ from .models import LoginAttemptState, SecurityEvent
 
 logger = logging.getLogger(__name__)
 
-LOGIN_LOCKOUT_THRESHOLD = 5
+LOGIN_LOCKOUT_THRESHOLD = 10
 LOGIN_LOCKOUT_DURATION = timedelta(minutes=30)
 LOGIN_FAILURE_WINDOW = timedelta(minutes=30)
 
 
 def normalize_login_identifier(identifier):
     return re.sub(r"\s+", "", str(identifier or "")).casefold()
+
+
+def find_user_for_login(identifier):
+    identifier = str(identifier or "").strip()
+    if not identifier:
+        return None
+
+    user_model = get_user_model()
+    username_field = user_model.USERNAME_FIELD
+    user = user_model._default_manager.filter(
+        **{f"{username_field}__iexact": identifier}
+    ).first()
+    if user is None and "@" in identifier:
+        user = user_model._default_manager.filter(
+            email__iexact=identifier,
+        ).first()
+    return user
 
 
 def identifier_digest(identifier):
@@ -140,7 +158,7 @@ def record_failed_login(identifier, request=None):
         if was_locked:
             record_security_event(
                 "login_lockout",
-                "An account identifier was locked after five failed login attempts.",
+                "An account identifier was locked after ten failed login attempts.",
                 request=request,
                 severity="high",
                 identifier_hash=key,

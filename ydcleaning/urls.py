@@ -9,7 +9,9 @@ from django.contrib import admin
 from django.urls import include, path
 
 from core.health import health_check
+from security.forms import AdminLockoutAuthenticationForm
 
+admin.site.login_form = AdminLockoutAuthenticationForm
 
 urlpatterns = [
 

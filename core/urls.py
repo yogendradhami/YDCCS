@@ -55,6 +55,7 @@ from .views import (
 
 )
 from .views_append import blog_detail
+from .search import search_results, search_suggestions
 
 
 
@@ -218,6 +219,12 @@ urlpatterns = [
     path("robots.txt", robots_txt, name="robots_txt"),
     path("sitemap.xml", sitemap_view, name="sitemap_xml"),
     path("services/", services_list, name="services_home"),
+    path(
+        "search/suggestions/",
+        search_suggestions,
+        name="site_search_suggestions",
+    ),
+    path("search/", search_results, name="site_search"),
     path("local/", local_services, name="local_services"),
     path(
         "local/adelaide/",

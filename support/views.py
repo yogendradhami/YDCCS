@@ -2,12 +2,13 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.core import signing
+from django.db.models import Q
 from django.http import HttpResponseForbidden
 from django.db import transaction
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
-from django.utils.dateparse import parse_date
+from django.utils.dateparse import parse_date, parse_datetime
 from django.core.validators import validate_email
 from django.core.exceptions import ValidationError
 from django.views.decorators.http import require_GET, require_POST
@@ -300,7 +301,7 @@ def support_dashboard(request):
     live_chats = (
         LiveChatConversation.objects
         .select_related("assigned_to")
-        .order_by("-updated_at")
+        .order_by("-updated_at", "-pk")[:200]
     )
 
     waiting_chats = LiveChatConversation.objects.filter(
@@ -613,6 +614,71 @@ def live_chat_session_token(request):
     return JsonResponse({"success": True, "session_token": token})
 
 
+@require_GET
+def live_chat_history(request):
+    session_key = request.session.get("live_chat_session_key")
+    if not session_key:
+        return JsonResponse(
+            {"success": False, "message": "Live chat session is unavailable."},
+            status=403,
+        )
+    if not allow_live_chat_action(
+        f"customer:{session_key}",
+        "history-read",
+        30,
+    ):
+        return JsonResponse(
+            {"success": False, "message": "Please wait before refreshing chat history."},
+            status=429,
+        )
+
+    conversation = LiveChatConversation.objects.filter(
+        session_key=session_key
+    ).first()
+    if conversation is None:
+        return JsonResponse({"success": True, "messages": [], "has_more": False})
+
+    raw_after_id = request.GET.get("after_id")
+    if raw_after_id is None:
+        latest_messages = list(
+            conversation.messages.order_by("-pk")[:200]
+        )
+        messages = reversed(latest_messages)
+        has_more = conversation.messages.count() > len(latest_messages)
+    else:
+        try:
+            after_id = int(raw_after_id)
+            if after_id < 0:
+                raise ValueError
+        except (TypeError, ValueError):
+            return JsonResponse(
+                {"success": False, "message": "Invalid message cursor."},
+                status=400,
+            )
+        message_queryset = conversation.messages.filter(
+            pk__gt=after_id
+        ).order_by("pk")
+        messages = list(message_queryset[:500])
+        has_more = message_queryset.count() > len(messages)
+
+    return JsonResponse(
+        {
+            "success": True,
+            "messages": [
+                {
+                    "id": item.pk,
+                    "sender_type": item.sender_type,
+                    "sender_name": item.sender_name,
+                    "message": item.message,
+                    "created_at": item.created_at.isoformat(),
+                }
+                for item in messages
+            ],
+            "has_more": has_more,
+        }
+    )
+
+
 @login_required
 @require_GET
 def live_chat_list(request):
@@ -659,7 +725,36 @@ def live_chat_list(request):
     search = request.GET.get("q", "").strip()[:100]
     if search:
         conversations = conversations.filter(name__icontains=search)
+
+    cursor_updated_at = request.GET.get("before_updated_at")
+    cursor_id = request.GET.get("before_id")
+    if bool(cursor_updated_at) != bool(cursor_id):
+        return JsonResponse(
+            {"success": False, "message": "Invalid conversation cursor."},
+            status=400,
+        )
+    if cursor_updated_at:
+        parsed_cursor = parse_datetime(cursor_updated_at)
+        try:
+            parsed_cursor_id = int(cursor_id)
+        except (TypeError, ValueError):
+            parsed_cursor_id = 0
+        if (
+            parsed_cursor is None
+            or not timezone.is_aware(parsed_cursor)
+            or parsed_cursor_id < 1
+        ):
+            return JsonResponse(
+                {"success": False, "message": "Invalid conversation cursor."},
+                status=400,
+            )
+        conversations = conversations.filter(
+            Q(updated_at__lt=parsed_cursor)
+            | Q(updated_at=parsed_cursor, pk__lt=parsed_cursor_id)
+        )
+
     rows = list(conversations.order_by("-updated_at", "-pk")[:200])
+    has_more = conversations.count() > len(rows)
     return JsonResponse(
         {
             "success": True,
@@ -668,7 +763,15 @@ def live_chat_list(request):
                 for conversation in rows
                 if (summary := conversation_summary(conversation.pk))
             ],
-            "has_more": conversations.count() > len(rows),
+            "has_more": has_more,
+            "next_cursor": (
+                {
+                    "updated_at": rows[-1].updated_at.isoformat(),
+                    "id": rows[-1].pk,
+                }
+                if rows and has_more
+                else None
+            ),
             "counts": {
                 "waiting": LiveChatConversation.objects.filter(status="waiting").count(),
                 "active": LiveChatConversation.objects.filter(status="active").count(),

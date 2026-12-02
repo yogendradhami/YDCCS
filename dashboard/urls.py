@@ -1,5 +1,6 @@
 from django.urls import path, reverse_lazy
 from django.contrib.auth import views as auth_views
+from security.forms import AdminLockoutAuthenticationForm
 
 from corporate.dashboard_views import (
     corporate_lead_list,
@@ -166,6 +167,7 @@ urlpatterns = [
         "dashboard/login/",
         auth_views.LoginView.as_view(
             template_name="dashboard/auth/dashboard_login.html",
+            authentication_form=AdminLockoutAuthenticationForm,
             extra_context={"next": "/dashboard/"},
         ),
         name="dashboard_login",
