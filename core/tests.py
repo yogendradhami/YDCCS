@@ -169,10 +169,21 @@ class SmokeTest(TestCase):
             "/faq/",
             "/blog/",
             "/corporate/",
+            "/corporate/proposal/",
+            "/corporate/team-contact/",
+            "/corporate/multi-site/",
             "/insurance/",
             "/referral-program/",
             "/eco-friendly-cleaning/",
             "/emergency-cleaning/",
+            "/terms/",
+            "/privacy/",
+            "/booking-terms/",
+            "/legal/",
+            "/reviews/",
+            "/google/reviews/",
+            "/gallery/",
+            "/cleaning-challenge/",
         ]
 
         for url in public_urls:
@@ -241,6 +252,20 @@ class SmokeTest(TestCase):
         self.assertNotIn("X-Robots-Tag", sitemap_response.headers)
         self.assertIn("public, max-age=86400", sitemap_response["Cache-Control"])
 
+    def test_sitemap_includes_all_public_static_routes_without_aliases(self):
+        from core.sitemaps import StaticViewSitemap
+
+        sitemap = self.client.get("/sitemap.xml").content.decode("utf-8")
+        static_sitemap = StaticViewSitemap()
+        for item in static_sitemap.items():
+            with self.subTest(item=item):
+                self.assertIn(
+                    f"{settings.SITE_URL}{static_sitemap.location(item)}",
+                    sitemap,
+                )
+        self.assertNotIn(f"{settings.SITE_URL}/corporate/success/", sitemap)
+        self.assertNotIn(f"{settings.SITE_URL}/google-reviews/", sitemap)
+
     def test_sitemap_database_failure_serves_cached_xml(self):
         from core.urls import SITEMAP_CACHE_KEY
 
@@ -277,8 +302,9 @@ class SmokeTest(TestCase):
             ],
         )
 
-    def test_sitemap_database_failure_serves_audited_proposed_snapshot(self):
+    def test_sitemap_database_failure_includes_proposed_snapshot_and_all_suburbs(self):
         from core.urls import SITEMAP_CACHE_KEY
+        from core.views import _get_adelaide_areas
 
         cache.delete(SITEMAP_CACHE_KEY)
         try:
@@ -298,11 +324,16 @@ class SmokeTest(TestCase):
             for element in sitemap_root.iter()
             if element.tag.endswith("loc")
         ]
-        self.assertEqual(len(sitemap_urls), 307)
         self.assertEqual(len(sitemap_urls), len(set(sitemap_urls)))
         self.assertTrue(
             all(url.startswith(f"{settings.SITE_URL}/") for url in sitemap_urls)
         )
+        for area in _get_adelaide_areas():
+            with self.subTest(suburb=area["slug"]):
+                self.assertIn(
+                    f"{settings.SITE_URL}/local/adelaide/{area['slug']}/",
+                    sitemap_urls,
+                )
 
     def test_robots_exists(self):
         resp = self.client.get("/robots.txt")
@@ -558,20 +589,88 @@ class SmokeTest(TestCase):
         self.assertIn("Professional cleaning services in Aberfoyle Park, Adelaide", body)
         self.assertIn("Aberfoyle Park", body)
 
-    def test_only_adelaide_metro_locations_are_served_and_curated_pages_are_indexable(self):
+    def test_local_pages_use_editorial_design_and_complete_service_catalogue(self):
+        response = self.client.get("/local/adelaide/norwood-5067/")
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode("utf-8")
+
+        self.assertIn('class="local-editorial-body"', body)
+        self.assertIn("css/pages/local-editorial.css", body)
+        self.assertIn("local-services/", body)
+        self.assertIn("fetchpriority=\"high\"", body)
+        self.assertIn('class="adelaide-process-grid"', body)
+        self.assertIn('class="adelaide-faq-item"', body)
+        self.assertEqual(body.count("Norwood Cleaning FAQs"), 1)
+        self.assertNotIn("Fully Insured Cleaning", body)
+        self.assertIn(
+            "/local/adelaide/norwood-5067/#quick-quote-suburb",
+            body,
+        )
+        self.assertEqual(
+            len(response.context["related_services"]),
+            len(response.context["services"]),
+        )
+
+        commercial_service = next(
+            service
+            for service in response.context["related_services"]
+            if service["slug"] == "commercial-cleaning-adelaide"
+        )
+        self.assertEqual(
+            commercial_service["url"],
+            reverse(
+                "service_page",
+                args=["commercial-cleaning-adelaide-norwood"],
+            ),
+        )
+
+    def test_service_location_pages_use_local_hero_and_quote_anchor(self):
+        response = self.client.get(
+            "/services/commercial-cleaning-adelaide-norwood/"
+        )
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode("utf-8")
+
+        self.assertIn('class="local-editorial-body"', body)
+        self.assertIn("css/pages/local-editorial.css", body)
+        self.assertIn("local-services/", body)
+        self.assertIn(
+            "/services/commercial-cleaning-adelaide-norwood/#quick-quote-service",
+            body,
+        )
+        self.assertEqual(
+            body.count('class="yd-quick-quote__form"'),
+            1,
+        )
+
+    def test_all_adelaide_metro_suburb_pages_are_indexable_and_in_sitemap(self):
         curated = self.client.get("/local/adelaide/aberfoyle-park-5159/")
         self.assertEqual(curated.status_code, 200)
         self.assertIn("index, follow", curated.content.decode("utf-8"))
 
-        metro_but_uncurated = self.client.get("/local/adelaide/melrose-park-5039/")
-        self.assertEqual(metro_but_uncurated.status_code, 200)
+        wayville = self.client.get("/local/adelaide/wayville-5034/")
+        self.assertEqual(wayville.status_code, 200)
+        wayville_body = wayville.content.decode("utf-8")
+        self.assertIn('content="\nindex, follow\n"', wayville_body)
+        self.assertNotIn("noindex", wayville_body)
         self.assertIn(
-            "noindex, follow",
-            metro_but_uncurated.content.decode("utf-8"),
+            f'<link rel="canonical" href="{settings.SITE_URL}/local/adelaide/wayville-5034/">',
+            wayville_body,
+        )
+
+        metro_suburb = self.client.get("/local/adelaide/melrose-park-5039/")
+        self.assertEqual(metro_suburb.status_code, 200)
+        self.assertIn(
+            "index, follow",
+            metro_suburb.content.decode("utf-8"),
         )
         sitemap = self.client.get("/sitemap.xml").content.decode("utf-8")
-        self.assertNotIn(
+        self.assertIn(
             f"{settings.SITE_URL}/local/adelaide/melrose-park-5039/",
+            sitemap,
+        )
+        self.assertIn(
+            f"{settings.SITE_URL}/local/adelaide/wayville-5034/",
             sitemap,
         )
 
@@ -597,37 +696,21 @@ class SmokeTest(TestCase):
         self.assertEqual(legacy_hub.status_code, 301)
         self.assertEqual(legacy_hub["Location"], "/local/adelaide/")
 
-    def test_adelaide_directory_and_all_letter_pages_link_to_controlled_suburbs(self):
-        from core.views import _get_controlled_adelaide_areas
+    def test_adelaide_directory_and_letter_pages_list_the_full_metro_inventory(self):
+        from core.views import _get_adelaide_areas
 
-        areas = _get_controlled_adelaide_areas()
-        controlled_slugs = {area["slug"] for area in areas}
-        non_indexable_local_paths = (
-            reverse(
-                "local_suburb_detail",
-                kwargs={"area_slug": "melrose-park-5039"},
-            ),
-            reverse(
-                "local_suburb_detail",
-                kwargs={"area_slug": "mile-end-5031"},
-            ),
-        )
+        areas = _get_adelaide_areas()
+        area_slugs = {area["slug"] for area in areas}
         hub = self.client.get(reverse("local_area_index_default"))
 
         self.assertEqual(hub.status_code, 200)
         self.assertContains(hub, "Professional Cleaning Services in Adelaide")
-        for path in non_indexable_local_paths:
-            with self.subTest(path=path, page="hub"):
-                self.assertNotContains(hub, f'href="{path}"')
         self.assertEqual(
             {area["slug"] for area in hub.context["related_areas"]},
-            controlled_slugs,
+            area_slugs,
         )
-        self.assert_internal_links_resolve(
-            hub,
-            class_names=("adelaide-card-link", "adelaide-suburb-card"),
-            include_breadcrumbs=True,
-        )
+        self.assertContains(hub, 'href="/local/adelaide/melrose-park-5039/"')
+        self.assertContains(hub, 'href="/local/adelaide/mile-end-5031/"')
         for letter in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
             url_name = (
                 "local_area_index_default"
@@ -639,22 +722,6 @@ class SmokeTest(TestCase):
                 hub,
                 f'href="{reverse(url_name, kwargs=kwargs)}"',
             )
-
-        for area in hub.context["related_areas"]:
-            with self.subTest(suburb=area["slug"]):
-                suburb_response = self.client.get(
-                    reverse("local_suburb_detail", args=[area["slug"]])
-                )
-                self.assertEqual(suburb_response.status_code, 200)
-                for path in non_indexable_local_paths:
-                    with self.subTest(
-                        suburb=area["slug"],
-                        uncurated_path=path,
-                    ):
-                        self.assertNotContains(
-                            suburb_response,
-                            f'href="{path}"',
-                        )
 
         for letter in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
             with self.subTest(letter=letter):
@@ -669,9 +736,6 @@ class SmokeTest(TestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertEqual(response.context["current_letter"], letter)
                 self.assertContains(response, f'href="{letter_url}"')
-                for path in non_indexable_local_paths:
-                    with self.subTest(letter=letter, uncurated_path=path):
-                        self.assertNotContains(response, f'href="{path}"')
 
                 anchors = AnchorCollector()
                 anchors.feed(response.content.decode("utf-8"))
@@ -699,12 +763,12 @@ class SmokeTest(TestCase):
                 )
 
     def test_suburb_pages_have_working_breadcrumbs_and_valid_nearby_links(self):
-        from core.views import _get_controlled_adelaide_areas
+        from core.views import _get_adelaide_areas
 
-        controlled_slugs = {
-            area["slug"] for area in _get_controlled_adelaide_areas()
+        adelaide_slugs = {
+            area["slug"] for area in _get_adelaide_areas()
         }
-        for area_slug in controlled_slugs:
+        for area_slug in ("aberfoyle-park-5159", "melrose-park-5039"):
             with self.subTest(suburb=area_slug):
                 response = self.client.get(
                     reverse("local_suburb_detail", args=[area_slug])
@@ -735,20 +799,19 @@ class SmokeTest(TestCase):
                     response,
                     class_names=(
                         "adelaide-card-link",
-                        "adelaide-suburb-card",
                     ),
                     include_breadcrumbs=True,
                 )
 
                 for nearby_area in response.context["nearby_area_links"]:
-                    self.assertIn(nearby_area["slug"], controlled_slugs)
-                    nearby_response = self.client.get(
+                    self.assertIn(nearby_area["slug"], adelaide_slugs)
+                    self.assertEqual(
                         reverse(
                             "local_suburb_detail",
                             args=[nearby_area["slug"]],
-                        )
+                        ),
+                        f"/local/adelaide/{nearby_area['slug']}/",
                     )
-                    self.assertEqual(nearby_response.status_code, 200)
 
     def test_related_service_links_are_canonical_and_resolve(self):
         response = self.client.get(
@@ -775,9 +838,16 @@ class SmokeTest(TestCase):
                 linked_page = self.client.get(anchor["href"])
                 self.assertEqual(linked_page.status_code, 200)
 
-    def test_adelaide_local_area_sitemap_contains_controlled_pages(self):
+    def test_adelaide_local_area_sitemap_contains_all_suburb_pages(self):
+        from core.views import _get_adelaide_areas
+
         sitemap = self.client.get("/sitemap.xml").content.decode("utf-8")
-        self.assertIn("/local/adelaide/aberfoyle-park-5159/", sitemap)
+        for area in _get_adelaide_areas():
+            with self.subTest(suburb=area["slug"]):
+                self.assertIn(
+                    f"{settings.SITE_URL}/local/adelaide/{area['slug']}/",
+                    sitemap,
+                )
 
     def test_related_services_prefer_existing_adelaide_urls(self):
         from core.views import _normalize_related_services

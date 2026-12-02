@@ -1,0 +1,932 @@
+.local-editorial-body {
+    --local-forest: #153d31;
+    --local-ivory: #f5f1e8;
+    --local-gold: #b69a69;
+    --local-stone: #e8e9e4;
+    --local-ink: #1d2924;
+    --local-muted: #65716c;
+    --local-line: rgba(21, 61, 49, 0.14);
+    color: var(--local-ink);
+    background: var(--local-ivory);
+    font-family: Inter, Arial, sans-serif;
+}
+
+.local-editorial-body .yd-main-header {
+    position: sticky;
+    top: 0;
+    background: rgba(245, 241, 232, 0.97);
+    border-bottom-color: var(--local-line);
+    box-shadow: 0 8px 26px rgba(21, 61, 49, 0.08);
+}
+
+.local-editorial-body .yd-header-inner {
+    min-height: 82px;
+}
+
+.local-editorial-body .yd-brand {
+    flex: 0 1 248px;
+    min-width: 0;
+    max-width: 248px;
+}
+
+.local-editorial-body .yd-brand-text {
+    min-width: 0;
+}
+
+.local-editorial-body .yd-brand-text strong {
+    color: var(--local-forest);
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 15px;
+    letter-spacing: 0;
+    white-space: normal;
+}
+
+.local-editorial-body .yd-navigation {
+    gap: 0;
+    justify-content: flex-end;
+}
+
+.local-editorial-body .yd-nav-secondary {
+    display: none;
+}
+
+.local-editorial-body .yd-brand-text small {
+    color: #806b45;
+}
+
+.local-editorial-body .yd-nav-link {
+    color: var(--local-forest);
+}
+
+.local-editorial-body .yd-nav-link:hover,
+.local-editorial-body .yd-nav-link:focus-visible {
+    background: rgba(21, 61, 49, 0.07);
+    color: var(--local-forest);
+}
+
+.local-editorial-body .yd-quote-button,
+.local-editorial-body .yd-book-button {
+    border-color: var(--local-forest);
+    border-radius: 3px;
+    background: var(--local-forest);
+    color: #fff;
+    letter-spacing: 0.02em;
+}
+
+.local-editorial-body .yd-quote-button:hover,
+.local-editorial-body .yd-book-button:hover {
+    border-color: #204e3f;
+    background: #204e3f;
+}
+
+.local-editorial-body .yd-book-button {
+    display: none;
+}
+
+.local-editorial-body .yd-mobile-panel {
+    background: var(--local-ivory);
+}
+
+.local-editorial-body .yd-mobile-navigation > a,
+.local-editorial-body .yd-mobile-navigation-link {
+    color: var(--local-forest);
+}
+
+.local-editorial-body .premium-footer {
+    background: #102f26;
+    color: rgba(255, 255, 255, 0.78);
+}
+
+.local-editorial-body .premium-footer .footer-title,
+.local-editorial-body .premium-footer .footer-heading {
+    color: #fff;
+    font-family: Georgia, "Times New Roman", serif;
+    letter-spacing: 0;
+}
+
+.local-editorial-body .premium-footer .footer-link {
+    color: rgba(255, 255, 255, 0.78);
+}
+
+.local-editorial-body .premium-footer .footer-link:hover {
+    color: #d7c18e;
+}
+
+.local-editorial-body .adelaide-location-index {
+    overflow: clip;
+    background: var(--local-ivory);
+}
+
+.local-editorial-body .adelaide-location-index .adelaide-index-hero {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    min-height: 650px;
+    align-items: center;
+    padding: clamp(72px, 9vw, 128px) 0;
+    overflow: hidden;
+    background: var(--local-forest);
+    color: #fff;
+}
+
+.local-editorial-body .adelaide-hero-bg {
+    display: none;
+}
+
+.local-editorial-body .adelaide-hero-photo {
+    position: absolute;
+    z-index: -1;
+    inset: 0 0 0 38%;
+    overflow: hidden;
+}
+
+.local-editorial-body .adelaide-hero-photo::after {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, #153d31 0%, rgba(21, 61, 49, 0.62) 20%, rgba(21, 61, 49, 0.08) 80%),
+        linear-gradient(0deg, rgba(9, 28, 22, 0.24), transparent 60%);
+    content: "";
+}
+
+.local-editorial-body .adelaide-hero-photo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 38%;
+}
+
+.local-editorial-body .adelaide-location-index .adelaide-hero-content {
+    position: relative;
+    z-index: 1;
+    width: min(680px, calc(100% - 32px));
+    margin: 0 max(20px, calc((100% - 1180px) / 2));
+    text-align: left;
+}
+
+.local-editorial-body .adelaide-eyebrow,
+.local-editorial-body .adelaide-section-kicker {
+    color: var(--local-gold);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+}
+
+.local-editorial-body .adelaide-eyebrow {
+    display: inline-flex;
+    margin-bottom: 22px;
+    padding: 9px 13px;
+    border: 1px solid rgba(214, 193, 142, 0.46);
+    background: rgba(16, 47, 38, 0.42);
+    color: #f0dfb8;
+}
+
+.local-editorial-body .adelaide-location-index .adelaide-index-hero h1 {
+    max-width: 700px;
+    margin: 0 0 22px;
+    color: #fff;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: clamp(42px, 6vw, 76px);
+    font-weight: 400;
+    line-height: 1.02;
+    letter-spacing: -0.035em;
+}
+
+.local-editorial-body .adelaide-hero-lead {
+    max-width: 590px;
+    margin: 0;
+    color: rgba(255, 255, 255, 0.86);
+    font-size: clamp(16px, 1.7vw, 19px);
+    line-height: 1.75;
+}
+
+.local-editorial-body .adelaide-hero-actions,
+.local-editorial-body .adelaide-final-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    justify-content: flex-start;
+    margin-top: 30px;
+}
+
+.local-editorial-body .adelaide-btn {
+    min-height: 50px;
+    padding: 15px 22px;
+    border: 1px solid var(--local-gold);
+    border-radius: 2px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    transition: transform 180ms ease, background 180ms ease, color 180ms ease;
+}
+
+.local-editorial-body .adelaide-btn:hover {
+    transform: translateY(-2px);
+}
+
+.local-editorial-body .adelaide-btn-primary {
+    background: var(--local-gold);
+    color: #18271f;
+}
+
+.local-editorial-body .adelaide-btn-light,
+.local-editorial-body .adelaide-btn-outline-light {
+    border-color: rgba(255, 255, 255, 0.58);
+    background: rgba(255, 255, 255, 0.08);
+    color: #fff;
+}
+
+.local-editorial-body .adelaide-location-index .adelaide-index-hero .adelaide-btn-light {
+    color: #fff;
+}
+
+.local-editorial-body .adelaide-location-index .adelaide-index-hero .adelaide-btn-light:hover {
+    background: rgba(255, 255, 255, 0.18);
+}
+
+.local-editorial-body .adelaide-trust-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 9px;
+    margin: 34px 0 0;
+}
+
+.local-editorial-body .adelaide-trust-item {
+    border-color: rgba(255, 255, 255, 0.22);
+    color: rgba(255, 255, 255, 0.88);
+}
+
+.local-editorial-body .adelaide-trust-icon {
+    background: rgba(214, 193, 142, 0.16);
+    color: #e3cb96;
+}
+
+.local-editorial-body .adelaide-breadcrumb-band {
+    padding: 16px 0;
+    border-bottom: 1px solid var(--local-line);
+    background: var(--local-ivory);
+}
+
+.local-editorial-body .adelaide-breadcrumbs {
+    color: var(--local-muted);
+}
+
+.local-editorial-body .adelaide-breadcrumbs a {
+    color: var(--local-forest);
+}
+
+.local-editorial-body .adelaide-intro-section,
+.local-editorial-body .adelaide-services-section,
+.local-editorial-body .adelaide-benefits-section,
+.local-editorial-body .adelaide-coverage-section,
+.local-editorial-body .adelaide-gallery-section,
+.local-editorial-body .adelaide-process-section,
+.local-editorial-body .adelaide-area-section {
+    padding: clamp(64px, 8vw, 104px) 0;
+}
+
+.local-editorial-body .adelaide-intro-section,
+.local-editorial-body .adelaide-benefits-section,
+.local-editorial-body .adelaide-gallery-section {
+    background: var(--local-ivory);
+}
+
+.local-editorial-body .adelaide-services-section,
+.local-editorial-body .adelaide-process-section,
+.local-editorial-body .adelaide-coverage-section {
+    background: #eeeee8;
+}
+
+.local-editorial-body .adelaide-area-section {
+    background: #fff;
+}
+
+.local-editorial-body .adelaide-intro-grid {
+    gap: clamp(34px, 6vw, 76px);
+}
+
+.local-editorial-body .adelaide-section-heading {
+    max-width: 760px;
+    margin: 0 auto 42px;
+}
+
+.local-editorial-body .adelaide-section-heading h2,
+.local-editorial-body .adelaide-intro-main h2,
+.local-editorial-body .adelaide-coverage-header h2,
+.local-editorial-body .adelaide-area-section h2 {
+    color: var(--local-forest);
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: clamp(32px, 4vw, 52px);
+    font-weight: 400;
+    line-height: 1.08;
+    letter-spacing: -0.025em;
+}
+
+.local-editorial-body .adelaide-section-heading p,
+.local-editorial-body .adelaide-intro-main p,
+.local-editorial-body .adelaide-area-section p {
+    color: var(--local-muted);
+    line-height: 1.8;
+}
+
+.local-editorial-body .adelaide-intro-card,
+.local-editorial-body .adelaide-service-card,
+.local-editorial-body .adelaide-benefit-card {
+    border: 1px solid var(--local-line);
+    border-radius: 3px;
+    background: #fff;
+    box-shadow: 0 16px 40px rgba(21, 61, 49, 0.06);
+}
+
+.local-editorial-body .adelaide-intro-card {
+    padding: 30px;
+}
+
+.local-editorial-body .adelaide-intro-card h3,
+.local-editorial-body .adelaide-service-card h3,
+.local-editorial-body .adelaide-benefit-card h3 {
+    color: var(--local-forest);
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 23px;
+    font-weight: 400;
+    line-height: 1.2;
+}
+
+.local-editorial-body .adelaide-intro-card p,
+.local-editorial-body .adelaide-service-card p,
+.local-editorial-body .adelaide-benefit-card p {
+    color: var(--local-muted);
+    line-height: 1.75;
+}
+
+.local-editorial-body .adelaide-services-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
+    gap: 20px;
+}
+
+.local-editorial-body .adelaide-service-card {
+    position: relative;
+    overflow: hidden;
+    padding: 0 22px 24px;
+    transition: transform 200ms ease, box-shadow 200ms ease;
+}
+
+.local-editorial-body .adelaide-service-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 22px 50px rgba(21, 61, 49, 0.12);
+}
+
+.local-editorial-body .adelaide-service-image {
+    display: block;
+    width: calc(100% + 44px);
+    height: 205px;
+    margin: 0 -22px 21px;
+    background: var(--local-stone);
+    object-fit: cover;
+}
+
+.local-editorial-body .adelaide-service-number {
+    color: #927b50;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.15em;
+}
+
+.local-editorial-body .adelaide-card-link,
+.local-editorial-body .adelaide-intro-links a {
+    color: var(--local-forest);
+    font-weight: 700;
+}
+
+.local-editorial-body .adelaide-card-link:hover,
+.local-editorial-body .adelaide-intro-links a:hover {
+    color: #806b45;
+}
+
+.local-editorial-body .adelaide-benefits-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
+    gap: 18px;
+}
+
+.local-editorial-body .adelaide-benefit-card {
+    padding: 26px;
+}
+
+.local-editorial-body .adelaide-benefit-icon {
+    background: #e9e4d7;
+    color: var(--local-forest);
+}
+
+.local-editorial-body .adelaide-process-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.local-editorial-body .adelaide-process-grid li {
+    min-height: 215px;
+    padding: 26px 25px;
+    border-top: 1px solid rgba(21, 61, 49, 0.26);
+}
+
+.local-editorial-body .adelaide-process-grid li + li {
+    border-left: 1px solid var(--local-line);
+}
+
+.local-editorial-body .adelaide-process-grid li > span {
+    color: #9b8356;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 34px;
+}
+
+.local-editorial-body .adelaide-process-grid h3 {
+    margin: 20px 0 9px;
+    color: var(--local-forest);
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 21px;
+    font-weight: 400;
+}
+
+.local-editorial-body .adelaide-process-grid p {
+    margin: 0;
+    color: var(--local-muted);
+    line-height: 1.7;
+}
+
+.local-editorial-body .adelaide-area-inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 220px;
+    gap: 36px;
+    align-items: center;
+}
+
+.local-editorial-body .adelaide-area-postcode {
+    display: flex;
+    min-height: 180px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    border: 1px solid var(--local-line);
+    background: var(--local-ivory);
+    color: var(--local-muted);
+    text-align: center;
+}
+
+.local-editorial-body .adelaide-area-postcode strong {
+    color: var(--local-forest);
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 38px;
+    font-weight: 400;
+}
+
+.local-editorial-body .adelaide-area-nearby {
+    margin-top: 42px;
+}
+
+.local-editorial-body .adelaide-area-nearby h3 {
+    color: var(--local-forest);
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 24px;
+    font-weight: 400;
+}
+
+.local-editorial-body .adelaide-suburb-card {
+    border: 1px solid var(--local-line);
+    background: var(--local-ivory);
+    color: var(--local-forest);
+}
+
+.local-editorial-body .adelaide-gallery-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+    gap: 24px;
+}
+
+.local-editorial-body .adelaide-gallery-grid figure {
+    margin: 0;
+    padding: 15px;
+    border: 1px solid var(--local-line);
+    background: #fff;
+}
+
+.local-editorial-body .adelaide-gallery-grid figure > div {
+    position: relative;
+    overflow: hidden;
+}
+
+.local-editorial-body .adelaide-gallery-grid img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+}
+
+.local-editorial-body .adelaide-gallery-grid figure > div > span {
+    position: absolute;
+    bottom: 10px;
+    left: 10px;
+    padding: 5px 9px;
+    background: var(--local-forest);
+    color: #fff;
+    font-size: 11px;
+}
+
+.local-editorial-body .adelaide-gallery-grid figcaption {
+    padding-top: 13px;
+    color: var(--local-muted);
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.local-editorial-body .adelaide-faq-list {
+    display: grid;
+    max-width: 900px;
+    gap: 10px;
+    margin: 0 auto;
+}
+
+.local-editorial-body .adelaide-faq-item {
+    border: 1px solid var(--local-line);
+    background: #fff;
+}
+
+.local-editorial-body .adelaide-faq-item summary {
+    display: flex;
+    min-height: 64px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 17px 20px;
+    color: var(--local-forest);
+    font-weight: 700;
+    cursor: pointer;
+    list-style: none;
+}
+
+.local-editorial-body .adelaide-faq-item summary::-webkit-details-marker {
+    display: none;
+}
+
+.local-editorial-body .adelaide-faq-toggle {
+    color: #927b50;
+    font-size: 23px;
+}
+
+.local-editorial-body .adelaide-faq-item[open] .adelaide-faq-toggle {
+    transform: rotate(45deg);
+}
+
+.local-editorial-body .adelaide-faq-answer {
+    padding: 0 20px 18px;
+    color: var(--local-muted);
+    line-height: 1.75;
+}
+
+.local-editorial-body .adelaide-faq-answer p {
+    margin: 0;
+}
+
+.local-editorial-body .adelaide-review-rating {
+    margin-bottom: 14px;
+    color: #927b50;
+    letter-spacing: 0.1em;
+}
+
+.local-editorial-body .adelaide-final-cta {
+    padding: clamp(70px, 9vw, 110px) 0;
+    background: var(--local-forest);
+}
+
+.local-editorial-body .adelaide-final-cta h2 {
+    color: #fff;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: clamp(34px, 4.5vw, 58px);
+    font-weight: 400;
+    line-height: 1.08;
+}
+
+.local-editorial-body .adelaide-final-cta p {
+    color: rgba(255, 255, 255, 0.82);
+    line-height: 1.75;
+}
+
+.local-editorial-body .yd-quick-quote {
+    background: #eeeee8;
+}
+
+.local-editorial-body .yd-quick-quote__form {
+    border-color: var(--local-line);
+    border-radius: 3px;
+    box-shadow: 0 20px 54px rgba(21, 61, 49, 0.09);
+}
+
+.local-editorial-body .yd-quick-quote__copy h2 {
+    color: var(--local-forest);
+    font-family: Georgia, "Times New Roman", serif;
+    font-weight: 400;
+    letter-spacing: -0.025em;
+}
+
+.local-editorial-body .yd-quick-quote__eyebrow {
+    color: #927b50;
+}
+
+.local-editorial-body .yd-quick-quote__bottom button {
+    border-radius: 2px;
+    background: var(--local-forest);
+    color: #fff;
+}
+
+.local-editorial-body .yd-quick-quote__bottom button:hover {
+    border-color: #204e3f;
+    background: #204e3f;
+}
+
+.local-editorial-body .floating-quote-button {
+    border-color: var(--local-gold);
+    background: var(--local-forest);
+    color: #fff;
+}
+
+.local-editorial-body .floating-quote-button:hover,
+.local-editorial-body .floating-quote-button:focus-visible {
+    background: #204e3f;
+}
+
+.local-editorial-body :focus-visible {
+    outline: 3px solid #b69a69;
+    outline-offset: 3px;
+}
+
+.local-editorial-body .service-detail-page .service-hero {
+    background: var(--local-forest);
+    color: #fff;
+}
+
+.local-editorial-body .service-detail-page .service-hero .service-split {
+    background: transparent;
+}
+
+.local-editorial-body .service-detail-page .service-hero .split-content {
+    background: transparent;
+    color: #fff;
+}
+
+.local-editorial-body .service-detail-page .service-hero h1,
+.local-editorial-body .service-detail-page .service-hero p,
+.local-editorial-body .service-detail-page .service-hero .hero-badge {
+    color: #fff;
+}
+
+.local-editorial-body .service-detail-page .service-hero .hero-badge {
+    border: 1px solid rgba(214, 193, 142, 0.4);
+    background: rgba(16, 47, 38, 0.54);
+    color: #f0dfb8;
+}
+
+.local-editorial-body .service-detail-page .service-hero h1 {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: clamp(38px, 5vw, 64px);
+    font-weight: 400;
+    line-height: 1.05;
+}
+
+.local-editorial-body .service-detail-page .service-hero p {
+    color: rgba(255, 255, 255, 0.84);
+}
+
+.local-editorial-body .service-detail-page .service-hero .btn-primary {
+    border: 1px solid var(--local-gold);
+    border-radius: 2px;
+    background: var(--local-gold);
+    color: #18271f;
+}
+
+.local-editorial-body .service-detail-page .service-hero .btn-outline {
+    border: 1px solid rgba(255, 255, 255, 0.58);
+    border-radius: 2px;
+    background: transparent;
+    color: #fff;
+}
+
+.local-editorial-body .service-detail-page .split-image {
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.local-editorial-body .service-detail-page .split-image img {
+    width: 100%;
+    height: 100%;
+    min-height: 440px;
+    object-fit: cover;
+}
+
+.local-editorial-body .service-detail-page .service-main-section {
+    background: var(--local-ivory);
+}
+
+.local-editorial-body .service-detail-page .service-content-card,
+.local-editorial-body .service-detail-page .service-sidebar-card,
+.local-editorial-body .service-detail-page .service-cta-box {
+    border: 1px solid var(--local-line);
+    border-radius: 3px;
+    background: #fff;
+    box-shadow: 0 16px 40px rgba(21, 61, 49, 0.06);
+}
+
+.local-editorial-body .service-detail-page h2,
+.local-editorial-body .service-detail-page h3,
+.local-editorial-body .service-detail-page h4 {
+    color: var(--local-forest);
+    font-family: Georgia, "Times New Roman", serif;
+    font-weight: 400;
+}
+
+.local-editorial-body .service-detail-page .service-section-eyebrow {
+    color: #927b50;
+}
+
+.local-editorial-body .service-detail-page .service-breadcrumbs a {
+    color: var(--local-forest);
+}
+
+.local-editorial-body .service-detail-page .service-cta-section {
+    background: #eeeee8;
+}
+
+@media (max-width: 900px) {
+    .local-editorial-body .adelaide-process-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .local-editorial-body .adelaide-process-grid li:nth-child(3) {
+        border-left: 0;
+    }
+
+    .local-editorial-body .adelaide-process-grid li:nth-child(n + 3) {
+        border-top: 1px solid var(--local-line);
+    }
+}
+
+@media (min-width: 1051px) and (max-width: 1250px) {
+    .local-editorial-body .yd-brand {
+        flex: 0 0 225px;
+        width: 225px;
+        max-width: 225px;
+    }
+
+    .local-editorial-body .yd-navigation {
+        flex: 1 1 0%;
+    }
+
+    .local-editorial-body .yd-header-actions {
+        flex: 0 0 140px;
+        width: 140px;
+        justify-content: flex-end;
+    }
+
+    .local-editorial-body .yd-nav-link {
+        padding-inline: 5px;
+        font-size: 13px !important;
+    }
+
+    .local-editorial-body .yd-header-inner {
+        gap: 8px;
+    }
+}
+
+@media (min-width: 1251px) {
+    .local-editorial-body .yd-brand {
+        flex: 0 0 248px;
+        width: 248px;
+    }
+
+    .local-editorial-body .yd-navigation {
+        flex: 1 1 0%;
+    }
+
+    .local-editorial-body .yd-header-actions {
+        flex: 0 0 150px;
+        width: 150px;
+        justify-content: flex-end;
+    }
+}
+
+@media (max-width: 700px) {
+    .local-editorial-body .yd-brand {
+        flex: 1 1 auto;
+        max-width: none;
+    }
+
+    .local-editorial-body .yd-brand-text {
+        flex: 1 1 auto;
+    }
+
+    .local-editorial-body .yd-brand-text strong {
+        overflow: hidden;
+        font-size: 12px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .local-editorial-body .yd-brand-text small {
+        display: none;
+    }
+
+    .local-editorial-body .yd-header-actions {
+        flex: 0 0 auto;
+        width: auto;
+        margin-left: auto;
+        justify-content: flex-end;
+    }
+
+    .local-editorial-body .adelaide-location-index .adelaide-index-hero {
+        min-height: 650px;
+        align-items: flex-end;
+        padding: 80px 0 62px;
+    }
+
+    .local-editorial-body .adelaide-hero-photo {
+        inset: 0;
+        opacity: 0.75;
+    }
+
+    .local-editorial-body .adelaide-hero-photo::after {
+        background: linear-gradient(0deg, #153d31 0%, rgba(21, 61, 49, 0.92) 20%, rgba(21, 61, 49, 0.25) 100%);
+    }
+
+    .local-editorial-body .adelaide-location-index .adelaide-hero-content {
+        width: min(100% - 32px, 620px);
+        margin: 0 auto;
+    }
+
+    .local-editorial-body .adelaide-location-index .adelaide-index-hero h1 {
+        font-size: clamp(40px, 12vw, 56px);
+    }
+
+    .local-editorial-body .adelaide-trust-row {
+        gap: 7px;
+    }
+
+    .local-editorial-body .adelaide-trust-item {
+        font-size: 11px;
+    }
+
+    .local-editorial-body .adelaide-area-inner {
+        grid-template-columns: 1fr;
+    }
+
+    .local-editorial-body .adelaide-area-postcode {
+        min-height: 145px;
+    }
+
+    .local-editorial-body .service-detail-page .split-image img {
+        min-height: 300px;
+    }
+}
+
+@media (max-width: 480px) {
+    .local-editorial-body .adelaide-process-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .local-editorial-body .adelaide-process-grid li,
+    .local-editorial-body .adelaide-process-grid li + li,
+    .local-editorial-body .adelaide-process-grid li:nth-child(3) {
+        min-height: auto;
+        padding: 21px 10px;
+        border-top: 1px solid var(--local-line);
+        border-left: 0;
+    }
+
+    .local-editorial-body .adelaide-process-grid li:first-child {
+        border-top: 0;
+    }
+
+    .local-editorial-body .adelaide-process-grid h3 {
+        margin-top: 9px;
+    }
+
+    .local-editorial-body .adelaide-hero-actions .adelaide-btn {
+        width: 100%;
+        justify-content: center;
+        text-align: center;
+    }
+
+    .local-editorial-body .adelaide-service-image {
+        height: 190px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .local-editorial-body *,
+    .local-editorial-body *::before,
+    .local-editorial-body *::after {
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+    }
+}

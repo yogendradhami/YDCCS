@@ -63,42 +63,56 @@ from .sitemaps import sitemaps
 
 
 logger = logging.getLogger(__name__)
-SITEMAP_CACHE_KEY = "sitemap:response:v1"
+SITEMAP_CACHE_KEY = "sitemap:response:v3"
 SITEMAP_CACHE_TIMEOUT = 24 * 60 * 60
+FALLBACK_SITEMAP_GROUPS = (
+    "static",
+    "services_index",
+    "adelaide_local_areas",
+    "adelaide_local_index",
+    "adelaide_local_letters",
+    "guides",
+)
+
+
+def _fallback_sitemap_locations():
+    locations = set()
+    for group in FALLBACK_SITEMAP_GROUPS:
+        sitemap = sitemaps[group]()
+        locations.update(
+            f"{settings.SITE_URL}{sitemap.location(item)}"
+            for item in sitemap.items()
+        )
+    return sorted(locations)
 
 
 def _static_sitemap_fallback():
-    static_paths = (
-        "/",
-        "/about/",
-        "/pricing/",
-        "/team/",
-        "/contact/",
-        "/careers/",
-        "/resources/",
-        "/testimonials/",
-        "/guides/",
-        "/case-studies/",
-        "/faq/",
-        "/blog/",
-        "/insurance/",
-        "/eco-friendly-cleaning/",
-        "/emergency-cleaning/",
-        "/booking/",
-        "/services/",
-        "/local/",
-        "/local/adelaide/",
-        "/videos/cleaning-services-adelaide/",
-        "/videos/customer-testimonial/",
-    )
     namespace = "http://www.sitemaps.org/schemas/sitemap/0.9"
     ElementTree.register_namespace("", namespace)
     root = ElementTree.Element(f"{{{namespace}}}urlset")
-    for path in static_paths:
+    for location in _fallback_sitemap_locations():
         url = ElementTree.SubElement(root, f"{{{namespace}}}url")
-        ElementTree.SubElement(url, f"{{{namespace}}}loc").text = (
-            f"{settings.SITE_URL}{path}"
-        )
+        ElementTree.SubElement(url, f"{{{namespace}}}loc").text = location
+    return ElementTree.tostring(
+        root,
+        encoding="utf-8",
+        xml_declaration=True,
+    )
+
+
+def _include_public_sitemap_urls(content):
+    namespace = "http://www.sitemaps.org/schemas/sitemap/0.9"
+    ElementTree.register_namespace("", namespace)
+    root = ElementTree.fromstring(content)
+    existing_urls = {
+        node.text
+        for node in root.findall(f"{{{namespace}}}url/{{{namespace}}}loc")
+    }
+    for location in _fallback_sitemap_locations():
+        if location in existing_urls:
+            continue
+        url = ElementTree.SubElement(root, f"{{{namespace}}}url")
+        ElementTree.SubElement(url, f"{{{namespace}}}loc").text = location
     return ElementTree.tostring(
         root,
         encoding="utf-8",
@@ -122,7 +136,7 @@ def _cached_or_proposed_sitemap():
         proposed_content = proposed_path.read_bytes()
         try:
             ElementTree.fromstring(proposed_content)
-            return proposed_content
+            return _include_public_sitemap_urls(proposed_content)
         except ElementTree.ParseError:
             logger.error("Invalid proposed sitemap fallback: %s", proposed_path)
 

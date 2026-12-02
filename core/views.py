@@ -19,6 +19,7 @@ from django.conf import settings
 from django.core import signing
 from django.contrib import messages
 from django.contrib.auth import get_user_model
+from django.db.models import Q
 from django.http import Http404, HttpResponse
 from django.http import JsonResponse
 from django.db import transaction
@@ -385,13 +386,103 @@ def _get_adelaide_services():
             "url": reverse("service_page", kwargs={"service_slug": canonical_slug}),
         })
 
+    for service in services:
+        photo = _local_service_photo(service["slug"])
+        service["card_image"] = photo["url"]
+        service["card_image_srcset"] = photo["srcset"]
+        service["card_image_width"] = photo["width"]
+        service["card_image_height"] = photo["height"]
+        service["card_image_alt"] = photo["alt"]
+
     return sorted(services, key=lambda service: service["name"].casefold())
+
+
+def _local_photo(filename, alt, width, height):
+    photo_name = filename.removesuffix(".jpg")
+    return {
+        "url": f"/static/images/local-services/{photo_name}-large.webp",
+        "srcset": (
+            f"/static/images/local-services/{photo_name}-small.webp 640w, "
+            f"/static/images/local-services/{photo_name}-large.webp "
+            f"{width}w"
+        ),
+        "alt": alt,
+        "width": width,
+        "height": height,
+    }
+
+
+def _local_service_photo(service_slug):
+    base_slug = _service_base_slug(service_slug)
+    if "window" in base_slug:
+        filename, description, dimensions = (
+            "window-cleaning.jpg",
+            "Professional window cleaning",
+            (1200, 802),
+        )
+    elif "carpet" in base_slug:
+        filename, description, dimensions = (
+            "carpet-cleaning.jpg",
+            "Carpet care with a vacuum cleaner",
+            (1200, 1600),
+        )
+    elif "kitchen" in base_slug or "oven" in base_slug or "bathroom" in base_slug:
+        filename, description, dimensions = (
+            "kitchen-cleaning.jpg",
+            "Cleaning a kitchen surface",
+            (1200, 801),
+        )
+    elif any(term in base_slug for term in ("house", "bond", "lease", "move", "deep", "spring")):
+        filename, description, dimensions = (
+            "home-cleaning.jpg",
+            "Residential cleaning in a living room",
+            (1280, 854),
+        )
+    elif any(term in base_slug for term in ("office", "commercial", "medical", "builder", "construction")):
+        filename, description, dimensions = (
+            "cleaner-at-work.jpg",
+            "A cleaner at work indoors",
+            (1280, 1920),
+        )
+    else:
+        filename, description, dimensions = (
+            "commercial-cleaning.jpg",
+            "A cleaner with professional equipment",
+            (1280, 854),
+        )
+
+    width, height = dimensions
+    return _local_photo(
+        filename,
+        f"{description}, stock photograph",
+        width,
+        height,
+    )
+
+
+def _local_area_hero_photo(area_name):
+    photos = (
+        ("cleaner-at-work.jpg", "A cleaner vacuuming a bright interior", (1280, 1920)),
+        ("home-cleaning.jpg", "Two cleaners working in a living room", (1280, 854)),
+        ("commercial-cleaning.jpg", "A cleaner with professional equipment", (1280, 854)),
+        ("housekeeping.jpg", "A housekeeper preparing a bed", (1200, 1800)),
+    )
+    photo_index = sum(ord(character) for character in area_name.casefold()) % len(photos)
+    filename, description, dimensions = photos[photo_index]
+    width, height = dimensions
+    return _local_photo(
+        filename,
+        f"{description}, stock photograph",
+        width,
+        height,
+    )
+
 
 def _get_letter_areas(letter):
     current_letter = str(letter or "").upper()
     return [
         area
-        for area in _get_controlled_adelaide_areas()
+        for area in _get_adelaide_areas()
         if area["letter"] == current_letter
     ]
 
@@ -404,8 +495,21 @@ def _get_suburb_by_slug(area_slug):
     return None
 
 
-def _get_controlled_adelaide_areas():
-    controlled_areas = {}
+def _get_adelaide_areas():
+    adelaide_areas = {}
+    for areas in ADELAIDE_SUBURBS.values():
+        for area in areas:
+            postcode = str(area.get("postcode", ""))
+            if not postcode.isdigit() or not 5000 <= int(postcode) <= 5199:
+                continue
+            area_slug = _slugify_area(area)
+            adelaide_areas[area_slug] = {
+                "name": area["name"],
+                "postcode": postcode,
+                "slug": area_slug,
+                "letter": area["name"][0].upper(),
+            }
+
     for registry in (ADELAIDE_LOCAL_AREAS, ADELAIDE_LOCAL_CONTENT):
         for area_slug, content in registry.items():
             dataset_area = _get_suburb_by_slug(area_slug)
@@ -414,17 +518,21 @@ def _get_controlled_adelaide_areas():
             )
             if not name:
                 continue
+            postcode = content.get("postcode") or (
+                dataset_area.get("postcode", "") if dataset_area else ""
+            )
+            if not str(postcode).isdigit() or not 5000 <= int(postcode) <= 5199:
+                continue
 
-            controlled_areas[area_slug] = {
+            adelaide_areas[area_slug] = {
                 "name": name,
-                "postcode": content.get("postcode")
-                or (dataset_area.get("postcode", "") if dataset_area else ""),
+                "postcode": str(postcode),
                 "slug": area_slug,
                 "letter": content.get("letter") or name[0].upper(),
             }
 
     return sorted(
-        controlled_areas.values(),
+        adelaide_areas.values(),
         key=lambda area: (area["name"].casefold(), area["postcode"]),
     )
 
@@ -847,6 +955,7 @@ def services_list(request):
         google_reviews.append({
             "reviewer_name": r.customer_name,
             "review_text": r.review_text,
+            "rating": r.rating,
         })
         
     context = {
@@ -1292,7 +1401,7 @@ def local_area_index(request, letter="a"):
         == "local_area_index_default"
     )
     related_areas = (
-        _get_controlled_adelaide_areas() if is_adelaide_hub else matching_areas
+        _get_adelaide_areas() if is_adelaide_hub else matching_areas
     )
 
     if is_adelaide_hub:
@@ -1345,7 +1454,6 @@ def local_suburb_detail(request, area_slug):
                 **unique_content,
             }
 
-    is_curated_area = suburb_data is not None
     if not suburb_data:
         suburb = _get_suburb_by_slug(area_slug)
         if not suburb:
@@ -1397,6 +1505,8 @@ def local_suburb_detail(request, area_slug):
         {
             "reviewer_name": r.customer_name,
             "review_text": r.review_text,
+            "rating": r.rating,
+            "rating_stars": r.stars(),
         }
         for r in db_reviews
     ]
@@ -1438,7 +1548,7 @@ def local_suburb_detail(request, area_slug):
     # ---------------------------------------------------------
     controlled_areas_by_name = {
         area["name"].casefold(): area
-        for area in _get_controlled_adelaide_areas()
+        for area in _get_adelaide_areas()
     }
     nearby_area_links = []
     seen_nearby_slugs = set()
@@ -1475,42 +1585,37 @@ def local_suburb_detail(request, area_slug):
 
     if not local_overview:
         local_overview = (
-            f"{suburb_name} includes residential properties, local businesses "
-            f"and workplaces with different cleaning requirements. Our "
-            f"cleaning services can be tailored to the size, condition and "
-            f"use of your property."
+            f"Cleaning requirements depend on the space, its condition and "
+            f"how it is used. We can discuss the scope for your {suburb_name} "
+            f"property before preparing a quote."
         )
 
     residential_content = suburb_data.get("residential_content")
 
     if not residential_content:
         residential_content = (
-            f"For homes in {suburb_name}, cleaning can be arranged around "
-            f"your household routine and the condition of the property. "
-            f"Regular cleaning can cover kitchens, bathrooms, living areas "
-            f"and floors, while a deeper clean can provide additional "
-            f"attention when required."
+            f"Residential options in {suburb_name} include house cleaning, "
+            f"regular house cleaning, deep cleaning and end-of-lease "
+            f"cleaning. Tell us which areas need attention and your preferred "
+            f"schedule so we can discuss a suitable scope."
         )
 
     commercial_content = suburb_data.get("commercial_content")
 
     if not commercial_content:
         commercial_content = (
-            f"Businesses and workplaces in {suburb_name} can benefit from "
-            f"consistent cleaning to maintain presentation, hygiene and a "
-            f"comfortable environment for staff and visitors. Cleaning "
-            f"schedules can be arranged around operating hours and the "
-            f"requirements of the workplace."
+            f"Commercial and office cleaning in {suburb_name} can be planned "
+            f"around your workplace, required cleaning tasks and preferred "
+            f"schedule. Share these details when requesting a quote."
         )
 
     why_local = suburb_data.get("why_local")
 
     if not why_local:
         why_local = (
-            f"Choosing a cleaning provider familiar with Adelaide properties "
-            f"can make it easier to plan the right scope of work, communicate "
-            f"clearly and arrange a practical cleaning schedule for your "
-            f"{suburb_name} property."
+            f"Include your {suburb_name} location, property type and cleaning "
+            f"priorities in your enquiry. This helps us understand the work "
+            f"you would like quoted."
         )
 
     # ---------------------------------------------------------
@@ -1594,11 +1699,24 @@ def local_suburb_detail(request, area_slug):
 
         "page_title": page_title,
         "page_description": page_description,
-        "is_indexable": is_curated_area,
 
         "services": services,
-        "related_services": _select_adelaide_service_links(services),
+        "related_services": _select_adelaide_service_links(
+            services,
+            limit=len(services),
+            location_slug=slugify(suburb_name),
+        ),
         "google_reviews": google_reviews,
+        "gallery_items": list(
+            GalleryItem.objects.filter(
+                featured=True,
+                before_image__gt="",
+                after_image__gt="",
+            )
+            .filter(Q(suburb__iexact=suburb_name) | Q(suburb=""))
+            .order_by("-created_at")[:3]
+        ),
+        "local_hero_photo": _local_area_hero_photo(suburb_name),
 
         # ONE canonical FAQ section
         "faq_section": faq_section,
@@ -1613,7 +1731,11 @@ def local_suburb_detail(request, area_slug):
         "nearby_area_links": nearby_area_links,
 
         "quick_quote_preset_location": f"{suburb_name} {postcode}".strip(),
+        "local_quote_anchor": "#quick-quote-suburb",
     }
+    context["page_image"] = (
+        f"{settings.SITE_URL.rstrip('/')}{context['local_hero_photo']['url']}"
+    )
 
     quote_context = _quick_quote_context(request)
     context.update(quote_context)
@@ -1951,7 +2073,7 @@ def _build_related_service_links(service_slug, service_obj=None, location_name="
     return normalized[:6]
 
 
-def _select_adelaide_service_links(services, limit=6):
+def _select_adelaide_service_links(services, limit=6, location_slug=None):
     preferred_order = (
         "house-cleaning",
         "commercial-cleaning",
@@ -1973,17 +2095,35 @@ def _select_adelaide_service_links(services, limit=6):
         if service and service_slug not in seen:
             selected.append(service)
             seen.add(service_slug)
-        if len(selected) >= limit:
-            return selected
-
-    for service in services:
-        base_slug = _service_base_slug(service.get("slug"))
-        if base_slug and base_slug not in seen:
-            selected.append(service)
-            seen.add(base_slug)
-        if len(selected) >= limit:
+        if limit is not None and len(selected) >= limit:
             break
-    return selected
+
+    if limit is None or len(selected) < limit:
+        for service in services:
+            base_slug = _service_base_slug(service.get("slug"))
+            if base_slug and base_slug not in seen:
+                selected.append(service)
+                seen.add(base_slug)
+            if limit is not None and len(selected) >= limit:
+                break
+
+    links = []
+    for service in selected:
+        service_link = dict(service)
+        base_slug = _service_base_slug(service.get("slug"))
+        if (
+            location_slug
+            and location_slug in get_curated_service_location_slugs(base_slug)
+        ):
+            service_link["url"] = reverse(
+                "service_page",
+                kwargs={
+                    "service_slug": f"{base_slug}-adelaide-{location_slug}",
+                },
+            )
+        links.append(service_link)
+
+    return links
 
 
 def _get_service_hero_image_path(service_slug):
@@ -2194,7 +2334,7 @@ def _build_service_resource_links(service_slug, location):
         local_area = next(
             (
                 area
-                for area in _get_controlled_adelaide_areas()
+                for area in _get_adelaide_areas()
                 if area["name"].casefold() == location.casefold()
             ),
             None,
@@ -2860,6 +3000,22 @@ def service_page(request, service_slug):
             "services_url": f"{settings.SITE_URL.rstrip('/')}{reverse('services_home')}",
             "location": location,
             "location_definition": location_definition,
+            "local_hero_photo": (
+                _local_area_hero_photo(location)
+                if location and location.casefold() != "adelaide"
+                else None
+            ),
+            "page_image": (
+                f"{settings.SITE_URL.rstrip('/')}"
+                f"{_local_area_hero_photo(location)['url']}"
+                if location and location.casefold() != "adelaide"
+                else None
+            ),
+            "local_quote_anchor": (
+                "#quick-quote-service"
+                if location and location.casefold() != "adelaide"
+                else None
+            ),
             "why_choose_section": _build_why_choose_section(
                 _get_why_choose_context(
                     request,

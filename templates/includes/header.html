@@ -501,19 +501,25 @@
 
             </a>
 
-            <a href="/pricing/" class="yd-nav-link">
+            <a href="{% url 'local_area_index_default' %}" class="yd-nav-link yd-nav-local-areas">
+
+                Service Areas
+
+            </a>
+
+            <a href="/pricing/" class="yd-nav-link yd-nav-secondary">
 
                 Pricing
 
             </a>
 
-            <a href="/team/" class="yd-nav-link">
+            <a href="/team/" class="yd-nav-link yd-nav-secondary">
 
                 Team
 
             </a>
 
-            <a href="/gallery/" class="yd-nav-link">
+            <a href="/gallery/" class="yd-nav-link yd-nav-secondary">
 
                 Gallery
 
@@ -523,7 +529,7 @@
 
             <!-- RESOURCES -->
 
-            <div class="yd-nav-item">
+            <div class="yd-nav-item yd-nav-secondary">
 
                 <a
                     href="/resources/"
@@ -602,7 +608,7 @@
 
             <!-- PORTALS -->
 
-            <div class="yd-nav-item">
+            <div class="yd-nav-item yd-nav-secondary">
 
                 {% if request.user.is_authenticated and request.user.customer_profile %}
                     <a
@@ -870,7 +876,7 @@
 
             <a
 
-                href="{% url 'home' %}#quote"
+                href="{% if local_quote_anchor %}{{ request.path }}{{ local_quote_anchor }}{% else %}{% url 'home' %}#quote{% endif %}"
 
                 class="yd-book-button"
 
@@ -886,7 +892,7 @@
 
             <a
 
-                href="{% url 'home' %}#quote"
+                href="{% if local_quote_anchor %}{{ request.path }}{{ local_quote_anchor }}{% else %}{% url 'home' %}#quote{% endif %}"
 
                 class="yd-quote-button"
 
@@ -1061,6 +1067,8 @@
 
 
         <a href="/about/">About</a>
+
+        <a href="{% url 'local_area_index_default' %}">Service Areas</a>
 
         <a href="/pricing/">Pricing</a>
 

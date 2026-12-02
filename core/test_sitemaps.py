@@ -36,7 +36,13 @@ class CuratedServiceLocationIndexingTests(TestCase):
                 "pricing",
                 "team",
                 "contact",
+                "careers",
                 "resources",
+                "terms",
+                "privacy",
+                "booking_terms",
+                "legal",
+                "referral_program",
                 "testimonials",
                 "guides",
                 "case_studies",
@@ -48,8 +54,19 @@ class CuratedServiceLocationIndexingTests(TestCase):
                 "cleaning_services_video",
                 "customer_testimonial_video",
                 "booking",
+                "reviews",
+                "google_reviews",
+                "gallery",
+                "cleaning_game:challenge",
+                "corporate:home",
+                "corporate:proposal",
+                "corporate:team_contact",
+                "corporate:multi_site",
             },
         )
+        for item in StaticViewSitemap().items():
+            with self.subTest(item=item):
+                self.assertTrue(StaticViewSitemap().location(item).startswith("/"))
 
     def test_service_locations_follow_the_curated_profile(self):
         locations = get_curated_service_location_slugs("bathroom-cleaning")
@@ -208,6 +225,20 @@ class LocalServiceSitemapPerformanceTests(TestCase):
 
 
 class PublicContentSitemapTests(TestCase):
+    def test_adelaide_local_area_sitemap_covers_the_metro_suburb_inventory(self):
+        from core.views import _get_adelaide_areas
+
+        areas = _get_adelaide_areas()
+        sitemap = AdelaideLocalAreaSitemap()
+        items = sitemap.items()
+
+        self.assertEqual(items, [area["slug"] for area in areas])
+        self.assertGreater(len(items), 500)
+        self.assertEqual(
+            sitemap.location("melrose-park-5039"),
+            "/local/adelaide/melrose-park-5039/",
+        )
+
     def test_sitemaps_use_the_configured_canonical_domain(self):
         sitemap = StaticViewSitemap()
         self.assertEqual(sitemap.get_domain(), settings.SITE_URL.split("://", 1)[1])

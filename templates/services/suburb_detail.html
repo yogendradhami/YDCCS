@@ -5,12 +5,14 @@
 {{ page_title }}
 {% endblock %}
 
+{% block body_class %}local-editorial-body{% endblock %}
+
 {% block meta_description %}
 {{ page_description }}
 {% endblock %}
 
 {% block robots_meta %}
-{% if is_indexable %}index, follow{% else %}noindex, follow{% endif %}
+index, follow
 {% endblock %}
 
 {% block og_title %}
@@ -24,6 +26,7 @@
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/pages/locations.css' %}">
 <link rel="stylesheet" href="{% static 'css/components/quick-quote.css' %}">
+<link rel="stylesheet" href="{% static 'css/pages/local-editorial.css' %}">
 {% endblock %}
 
 {% block content %}
@@ -35,6 +38,19 @@
     ========================================================== -->
     <section class="adelaide-index-hero">
         <div class="adelaide-hero-bg" aria-hidden="true"></div>
+        <div class="adelaide-hero-photo">
+            <img
+                src="{{ local_hero_photo.url }}"
+                srcset="{{ local_hero_photo.srcset }}"
+                sizes="(min-width: 1000px) 55vw, 100vw"
+                alt="{{ local_hero_photo.alt }}"
+                width="{{ local_hero_photo.width }}"
+                height="{{ local_hero_photo.height }}"
+                loading="eager"
+                fetchpriority="high"
+                decoding="async"
+            >
+        </div>
 
         <div class="container">
             <div class="adelaide-hero-content">
@@ -288,6 +304,18 @@
 
                         <article class="adelaide-service-card">
 
+                            <img
+                                class="adelaide-service-image"
+                                src="{{ service.card_image }}"
+                                srcset="{{ service.card_image_srcset }}"
+                                sizes="(min-width: 1000px) 33vw, 100vw"
+                                alt="{{ service.card_image_alt }}"
+                                width="{{ service.card_image_width }}"
+                                height="{{ service.card_image_height }}"
+                                loading="lazy"
+                                decoding="async"
+                            >
+
                             <div class="adelaide-service-number">
 
                                 {% if forloop.counter < 10 %}
@@ -323,7 +351,7 @@
                             {% endif %}
 
                             <a
-                                href="{% url 'service_page' service.slug %}"
+                                href="{{ service.url }}"
                                 class="adelaide-card-link"
                                 aria-label="Learn more about {{ service.name }}"
                             >
@@ -395,6 +423,18 @@
 
                 <article class="adelaide-service-card">
 
+                    <img
+                        class="adelaide-service-image"
+                        src="/static/images/local-services/home-cleaning-large.webp"
+                        srcset="/static/images/local-services/home-cleaning-small.webp 640w, /static/images/local-services/home-cleaning-large.webp 1280w"
+                        sizes="(min-width: 1000px) 33vw, 100vw"
+                        alt="Two cleaners working in a living room, stock photograph"
+                        width="1280"
+                        height="854"
+                        loading="lazy"
+                        decoding="async"
+                    >
+
                     <div class="adelaide-service-number">
                         01
                     </div>
@@ -433,6 +473,18 @@
                 <!-- Commercial -->
 
                 <article class="adelaide-service-card">
+
+                    <img
+                        class="adelaide-service-image"
+                        src="/static/images/local-services/cleaner-at-work-large.webp"
+                        srcset="/static/images/local-services/cleaner-at-work-small.webp 640w, /static/images/local-services/cleaner-at-work-large.webp 1280w"
+                        sizes="(min-width: 1000px) 33vw, 100vw"
+                        alt="A cleaner vacuuming indoors, stock photograph"
+                        width="1600"
+                        height="2400"
+                        loading="lazy"
+                        decoding="async"
+                    >
 
                     <div class="adelaide-service-number">
                         02
@@ -614,6 +666,22 @@
 
     </section>
 
+    <section class="adelaide-process-section">
+        <div class="container">
+            <div class="adelaide-section-heading">
+                <span class="adelaide-section-kicker">A CLEAR, SIMPLE PROCESS</span>
+                <h2>From Enquiry to a Cleaner Space</h2>
+                <p>Four simple steps to arrange cleaning for your property in {{ suburb_name }}.</p>
+            </div>
+            <ol class="adelaide-process-grid">
+                <li><span>01</span><h3>Tell us what you need</h3><p>Share your location, property type and cleaning priorities.</p></li>
+                <li><span>02</span><h3>Receive a tailored quote</h3><p>We will discuss the requested work and provide a quote.</p></li>
+                <li><span>03</span><h3>Schedule your clean</h3><p>Choose an available time that suits your requirements.</p></li>
+                <li><span>04</span><h3>Enjoy a cleaner property</h3><p>Our team completes the agreed cleaning scope.</p></li>
+            </ol>
+        </div>
+    </section>
+
 
     <!-- =========================================================
          SIMPLE CONVERSION CTA
@@ -689,92 +757,62 @@
 
     </section>
 
-
-    <!-- =========================================================
-         NEARBY AREAS
-         Only controlled local-area pages are displayed.
-    ========================================================== -->
-    {% if nearby_area_links %}
-
-    <section class="adelaide-coverage-section">
-
-        <div class="container">
-
-            <div class="adelaide-coverage-header">
-
-                <div>
-
-                    <span class="adelaide-section-kicker">
-                        NEARBY ADELAIDE AREAS
-                    </span>
-
-                    <h2>
-                        Cleaning Services Near {{ suburb_name }}
-                    </h2>
-
-                    <p>
-                        Explore other Adelaide areas currently available in
-                        our local cleaning service directory.
-                    </p>
-
-                </div>
-
-
-                <div class="adelaide-coverage-badge">
-
-                    <strong>
-                        SA
-                    </strong>
-
-                    <span>
-                        Adelaide
-                    </span>
-
-                </div>
-
+    <section class="adelaide-area-section">
+        <div class="container adelaide-area-inner">
+            <div>
+                <span class="adelaide-section-kicker">LOCAL SERVICE AREA</span>
+                <h2>Cleaning Services in {{ suburb_name }}</h2>
+                <p>Request residential or commercial cleaning in {{ suburb_name }}{% if postcode %} (SA {{ postcode }}){% endif %}. Share your property details and preferred service when requesting a quote.</p>
             </div>
-
-
-            <div class="adelaide-suburbs-grid">
-
-                {% for area in nearby_area_links %}
-
-                    <a
-                        href="{% url 'local_suburb_detail' area_slug=area.slug %}"
-                        class="adelaide-suburb-card"
-                    >
-
-                        <span class="adelaide-suburb-name">
-                            {{ area.name }}
-                        </span>
-
-                        {% if area.postcode %}
-
-                            <span class="adelaide-suburb-postcode">
-                                SA {{ area.postcode }}
-                            </span>
-
-                        {% endif %}
-
-                        <span
-                            class="adelaide-suburb-arrow"
-                            aria-hidden="true"
-                        >
-                            →
-                        </span>
-
-                    </a>
-
-                {% endfor %}
-
+            <div class="adelaide-area-postcode" aria-label="Suburb postcode">
+                <span>South Australia</span>
+                <strong>{{ postcode|default:"Adelaide" }}</strong>
+                <span>{{ suburb_name }}</span>
             </div>
-
         </div>
-
+        {% if nearby_area_links %}
+            <div class="container adelaide-area-nearby">
+                <h3>Nearby service areas</h3>
+                <div class="adelaide-suburbs-grid">
+                    {% for area in nearby_area_links %}
+                        <a class="adelaide-suburb-card" href="{% url 'local_suburb_detail' area_slug=area.slug %}">
+                            <span class="adelaide-suburb-name">{{ area.name }}</span>
+                            {% if area.postcode %}<span class="adelaide-suburb-postcode">SA {{ area.postcode }}</span>{% endif %}
+                            <span class="adelaide-suburb-arrow" aria-hidden="true">→</span>
+                        </a>
+                    {% endfor %}
+                </div>
+            </div>
+        {% endif %}
     </section>
 
-    {% endif %}
 
+    {% if gallery_items %}
+    <section class="adelaide-gallery-section">
+        <div class="container">
+            <div class="adelaide-section-heading">
+                <span class="adelaide-section-kicker">CLEANING RESULTS</span>
+                <h2>Before &amp; After</h2>
+                <p>Selected cleaning work from our verified gallery.</p>
+            </div>
+            <div class="adelaide-gallery-grid">
+                {% for item in gallery_items %}
+                    <figure>
+                        <div>
+                            <img src="{{ item.before_image.url }}" alt="Before: {{ item.title }}" width="900" height="650" loading="lazy" decoding="async">
+                            <span>Before</span>
+                        </div>
+                        <div>
+                            <img src="{{ item.after_image.url }}" alt="After: {{ item.title }}" width="900" height="650" loading="lazy" decoding="async">
+                            <span>After</span>
+                        </div>
+                        <figcaption>{{ item.title }}{% if item.description %} — {{ item.description }}{% endif %}</figcaption>
+                    </figure>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+    {% endif %}
 
     <!-- =========================================================
          CUSTOMER REVIEWS
@@ -796,8 +834,7 @@
                 </h2>
 
                 <p>
-                    Read recent feedback from customers who have used
-                    YD Commercial Cleaning.
+                    Feedback shared by customers who have used YD Commercial Cleaning.
                 </p>
 
             </div>
@@ -809,12 +846,11 @@
 
                     <article class="adelaide-service-card">
 
-                        <div
-                            class="adelaide-service-number"
-                            aria-label="Five star review"
-                        >
-                            ★★★★★
-                        </div>
+                        {% if review.rating %}
+                            <div class="adelaide-review-rating" aria-label="{{ review.rating }} out of 5 stars">
+                                {{ review.rating_stars }}
+                            </div>
+                        {% endif %}
 
                         <h3>
                             {{ review.reviewer_name }}
@@ -873,35 +909,17 @@
             </div>
 
 
-            <div class="adelaide-services-grid">
+            <div class="adelaide-faq-list">
 
                 {% for faq in faq_section.entries %}
 
-                    <article class="adelaide-service-card">
-
-                        <div class="adelaide-service-number">
-
-                            {% if forloop.counter < 10 %}
-
-                                0{{ forloop.counter }}
-
-                            {% else %}
-
-                                {{ forloop.counter }}
-
-                            {% endif %}
-
-                        </div>
-
-                        <h3>
-                            {{ faq.question }}
-                        </h3>
-
-                        <p>
-                            {{ faq.answer }}
-                        </p>
-
-                    </article>
+                    <details class="adelaide-faq-item">
+                        <summary>
+                            <span>{{ faq.question }}</span>
+                            <span class="adelaide-faq-toggle" aria-hidden="true">+</span>
+                        </summary>
+                        <div class="adelaide-faq-answer"><p>{{ faq.answer }}</p></div>
+                    </details>
 
                 {% endfor %}
 
@@ -1001,3 +1019,6 @@
 
 </div>
 {% endblock %}
+
+{% block default_why_choose_section %}{% endblock %}
+{% block default_faq_section %}{% endblock %}

@@ -12,7 +12,12 @@
 <link rel="stylesheet" href="{% static 'css/pages/service-detail.css' %}">
 <link rel="stylesheet" href="{% static 'css/components/quick-quote.css' %}">
 <link rel="stylesheet" href="{% static 'css/components/related-services.css' %}">
+{% if location and location != "Adelaide" %}
+<link rel="stylesheet" href="{% static 'css/pages/local-editorial.css' %}">
+{% endif %}
 {% endblock %}
+
+{% block body_class %}{% if location and location != "Adelaide" %}local-editorial-body{% endif %}{% endblock %}
 
 
 {% block robots_meta %}{% if service.indexable %}index, follow{% else %}noindex, follow{% endif %}{% endblock %}
@@ -201,7 +206,11 @@ Professional {{ service.title|cut:" Adelaide" }} services in {{ location }}. Rel
 
 {% block og_image %}
 
-{% if service.hero_image %}
+{% if page_image %}
+
+{{ page_image }}
+
+{% elif service.hero_image %}
 
 {{ service.hero_image }}
 
@@ -217,7 +226,11 @@ Professional {{ service.title|cut:" Adelaide" }} services in {{ location }}. Rel
 
 {% block twitter_image %}
 
-{% if service.hero_image %}
+{% if page_image %}
+
+{{ page_image }}
+
+{% elif service.hero_image %}
 
 {{ service.hero_image }}
 
@@ -237,9 +250,6 @@ Professional {{ service.title|cut:" Adelaide" }} services in {{ location }}. Rel
 
 {% with clean_title=service.title|cut:" Adelaide" %}
 
-
-<!-- QUICK QUOTE -->
-{% include "components/quick_quote_form.html" with quick_quote_form=quick_quote_form preset_service=quick_quote_preset_service preset_location=quick_quote_preset_location form_id="quick-quote-service" variant="service" context_label=service.title heading="Need this service?" description="Tell us the essentials and we'll get back to you with a personalised quote for your property." %}
 
 <nav class="service-breadcrumbs container" aria-label="Breadcrumb">
     <ol>
@@ -263,7 +273,21 @@ Professional {{ service.title|cut:" Adelaide" }} services in {{ location }}. Rel
 
             <div class="split-image">
 
-                {% if service.hero_image %}
+                {% if location and location != "Adelaide" and local_hero_photo %}
+
+                <img
+                    src="{{ local_hero_photo.url }}"
+                    srcset="{{ local_hero_photo.srcset }}"
+                    sizes="(min-width: 1000px) 55vw, 100vw"
+                    alt="{{ local_hero_photo.alt }}"
+                    loading="eager"
+                    fetchpriority="high"
+                    decoding="async"
+                    width="{{ local_hero_photo.width }}"
+                    height="{{ local_hero_photo.height }}"
+                >
+
+                {% elif service.hero_image %}
 
                 <img
                     src="{{ service.hero_image }}"
@@ -365,6 +389,9 @@ Professional {{ service.title|cut:" Adelaide" }} services in {{ location }}. Rel
     </div>
 
 </section>
+
+<!-- QUICK QUOTE -->
+{% include "components/quick_quote_form.html" with quick_quote_form=quick_quote_form preset_service=quick_quote_preset_service preset_location=quick_quote_preset_location form_id="quick-quote-service" variant="service" context_label=service.title heading="Need this service?" description="Tell us the essentials and we'll get back to you with a personalised quote for your property." %}
 
 
 

@@ -10,8 +10,6 @@ from .seo_data import (
     SERVICE_DEFINITIONS,
     get_curated_service_location_slugs,
 )
-from .adelaide_local_areas import ADELAIDE_LOCAL_AREAS
-from .adelaide_local_content import ADELAIDE_LOCAL_CONTENT
 from blog.models import BlogPost
 from services.models import Service
 from .models import TestimonialVideo
@@ -64,7 +62,13 @@ class StaticViewSitemap(BaseSitemap):
             "pricing",
             "team",
             "contact",
+            "careers",
             "resources",
+            "terms",
+            "privacy",
+            "booking_terms",
+            "legal",
+            "referral_program",
             "testimonials",
             "guides",
             "case_studies",
@@ -76,6 +80,14 @@ class StaticViewSitemap(BaseSitemap):
             "cleaning_services_video",
             "customer_testimonial_video",
             "booking",
+            "reviews",
+            "google_reviews",
+            "gallery",
+            "cleaning_game:challenge",
+            "corporate:home",
+            "corporate:proposal",
+            "corporate:team_contact",
+            "corporate:multi_site",
         ]
 
     def location(self, item):
@@ -171,7 +183,9 @@ class ServiceDetailSitemap(BaseSitemap):
 class AdelaideLocalAreaSitemap(BaseSitemap):
 
     def items(self):
-        return sorted(set(ADELAIDE_LOCAL_AREAS) | set(ADELAIDE_LOCAL_CONTENT))
+        from .views import _get_adelaide_areas
+
+        return [area["slug"] for area in _get_adelaide_areas()]
 
     def priority(self, item):
         return 0.75

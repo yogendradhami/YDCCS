@@ -733,6 +733,7 @@ class QuickQuoteFlowTests(TestCase):
             "/services/carpet-cleaning-adelaide/",
             "/services/window-cleaning-adelaide/",
             "/local/adelaide/aberfoyle-park-5159/",
+            "/local/adelaide/melrose-park-5039/",
         ]
         for url in urls:
             with self.subTest(url=url):
@@ -740,6 +741,10 @@ class QuickQuoteFlowTests(TestCase):
                 self.assertEqual(response.status_code, 200)
                 body = response.content.decode("utf-8")
                 self.assertIn('class="yd-quick-quote__form"', body)
+                self.assertEqual(
+                    body.count('class="yd-quick-quote__form"'),
+                    1,
+                )
                 self.assertIn('name="csrfmiddlewaretoken"', body)
                 self.assertIn('name="message"', body)
                 self.assertIn('id="id_quick_quote_', body)
@@ -751,6 +756,11 @@ class QuickQuoteFlowTests(TestCase):
                     service_choice = service_slug.removesuffix("-adelaide")
                     self.assertIn(
                         f'name="service" value="{service_choice}"', body
+                    )
+                if url.startswith("/local/adelaide/"):
+                    self.assertIn(
+                        f'name="suburb_postcode" value="{response.context["quick_quote_preset_location"]}"',
+                        body,
                     )
                 if url == "/eco-friendly-cleaning/":
                     self.assertIn(
@@ -784,6 +794,25 @@ class QuickQuoteFlowTests(TestCase):
         self.assertEqual(
             admin_email.call_args.kwargs["source_page"],
             "http://localhost/services/oven-cleaning-adelaide/",
+        )
+
+    @patch("core.views.send_customer_quote_email", return_value=True)
+    @patch("core.views.send_admin_quote_email", return_value=True)
+    def test_suburb_page_quote_submission_saves_the_preset_suburb(
+        self, _admin_email, _customer_email
+    ):
+        response = self.post_verified(
+            "/local/adelaide/melrose-park-5039/",
+            self.valid_data(suburb_postcode="Melrose Park 5039"),
+            HTTP_HOST="localhost",
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["success"])
+        self.assertEqual(
+            QuoteRequest.objects.get().suburb_postcode,
+            "Melrose Park 5039",
         )
 
     @patch("core.views.send_customer_quote_email", return_value=True)
