@@ -20,13 +20,13 @@
 }
 
 .local-editorial-body .yd-header-inner {
-    min-height: 82px;
+    min-height: 88px;
 }
 
 .local-editorial-body .yd-brand {
-    flex: 0 1 248px;
+    flex: 0 1 350px;
     min-width: 0;
-    max-width: 248px;
+    max-width: 350px;
 }
 
 .local-editorial-body .yd-brand-text {
@@ -36,7 +36,7 @@
 .local-editorial-body .yd-brand-text strong {
     color: var(--local-forest);
     font-family: Georgia, "Times New Roman", serif;
-    font-size: 15px;
+    font-size: 21px;
     letter-spacing: 0;
     white-space: normal;
 }
@@ -52,6 +52,8 @@
 
 .local-editorial-body .yd-brand-text small {
     color: #806b45;
+    font-size: 11px;
+    letter-spacing: 0.4px;
 }
 
 .local-editorial-body .yd-nav-link {
@@ -777,6 +779,15 @@
         max-width: 225px;
     }
 
+    .local-editorial-body .yd-brand-text strong {
+        font-size: 18px;
+    }
+
+    .local-editorial-body .yd-brand-text small {
+        font-size: 8px;
+        letter-spacing: 0.35px;
+    }
+
     .local-editorial-body .yd-navigation {
         flex: 1 1 0%;
     }
@@ -799,8 +810,8 @@
 
 @media (min-width: 1251px) {
     .local-editorial-body .yd-brand {
-        flex: 0 0 248px;
-        width: 248px;
+        flex: 0 0 350px;
+        width: 350px;
     }
 
     .local-editorial-body .yd-navigation {
@@ -826,18 +837,20 @@
 
     .local-editorial-body .yd-brand-text strong {
         overflow: hidden;
-        font-size: 12px;
+        font-size: 14px;
         text-overflow: ellipsis;
-        white-space: nowrap;
+        white-space: normal;
     }
 
     .local-editorial-body .yd-brand-text small {
-        display: none;
+        display: block;
+        font-size: 7px;
+        letter-spacing: 0.25px;
     }
 
     .local-editorial-body .yd-header-actions {
         flex: 0 0 auto;
-        width: auto;
+        width: max-content;
         margin-left: auto;
         justify-content: flex-end;
     }
@@ -846,6 +859,13 @@
         min-height: 650px;
         align-items: flex-end;
         padding: 80px 0 62px;
+    }
+
+    @media (max-width: 380px) {
+        .local-editorial-body .yd-brand-text small {
+            font-size: 6px;
+            letter-spacing: 0.15px;
+        }
     }
 
     .local-editorial-body .adelaide-hero-photo {

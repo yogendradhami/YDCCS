@@ -281,11 +281,11 @@ body {
 
     width: 100%;
 
-    background: rgba(255, 255, 255, 0.97);
+    background: rgba(245, 241, 232, 0.98);
 
-    border-bottom: 1px solid var(--yd-border);
+    border-bottom: 1px solid rgba(21, 61, 49, 0.14);
 
-    box-shadow: var(--yd-header-shadow);
+    box-shadow: 0 8px 26px rgba(21, 61, 49, 0.08);
 
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
@@ -294,7 +294,7 @@ body {
 .yd-header-inner {
     width: min(1500px, calc(100% - 40px));
 
-    min-height: 78px;
+    min-height: 88px;
 
     margin: 0 auto;
 
@@ -312,24 +312,25 @@ body {
    ========================================================= */
 
 .yd-brand {
-    flex: 0 0 auto;
+    flex: 0 0 350px;
 
     display: inline-flex;
     align-items: center;
 
-    gap: 10px;
+    gap: 12px;
 
-    color: var(--yd-text);
+    color: #153d31;
     text-decoration: none;
 
-    min-width: 220px;
+    min-width: 0;
+    max-width: 350px;
 }
 
 .yd-brand-logo {
-    width: 48px;
-    height: 48px;
+    width: 52px;
+    height: 52px;
 
-    flex: 0 0 48px;
+    flex: 0 0 52px;
 
     display: flex;
     align-items: center;
@@ -350,34 +351,40 @@ body {
     flex-direction: column;
 
     min-width: 0;
+    overflow: hidden;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
 }
 
 .yd-brand-text strong {
-    color: #111827;
+    color: #153d31;
 
-    font-size: 15px;
-    line-height: 1.15;
+    max-width: 220px;
 
-    font-weight: 850;
-    letter-spacing: -0.25px;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 21px;
+    line-height: 1.04;
 
-    white-space: nowrap;
+    font-weight: 700;
+    letter-spacing: 0;
+
+    white-space: normal;
 }
 
 .yd-brand-text small {
-    margin-top: 4px;
+    margin-top: 5px;
 
-    color: var(--yd-primary);
+    color: #806b45;
 
-    font-size: 9px;
-    line-height: 1.1;
+    font-size: 11px !important;
+    line-height: 1.15;
 
-    font-weight: 750;
-    letter-spacing: 0.45px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
 
     text-transform: uppercase;
 
-    white-space: nowrap;
+    white-space: normal;
 }
 
 
@@ -419,7 +426,7 @@ body {
     border-radius: 9px;
 
     background: transparent;
-    color: #334155;
+    color: #153d31;
 
     text-decoration: none;
 
@@ -440,9 +447,9 @@ body {
 
 .yd-nav-link:hover,
 .yd-nav-item.is-open > .yd-nav-link {
-    background: var(--yd-primary-soft);
-    border-color: #dbeafe;
-    color: var(--yd-primary);
+    background: rgba(21, 61, 49, 0.07);
+    border-color: rgba(21, 61, 49, 0.12);
+    color: #153d31;
 }
 
 .yd-nav-link:hover {
@@ -1206,39 +1213,39 @@ body {
 }
 
 .yd-book-button {
-    background: #eff6ff;
+    background: #f5f1e8;
 
-    border: 1px solid #bfdbfe;
+    border: 1px solid rgba(21, 61, 49, 0.22);
 
-    color: var(--yd-primary);
+    color: #153d31;
 }
 
 .yd-book-button:hover {
-    background: #dbeafe;
+    background: #e8e9e4;
 
     transform: translateY(-1px);
 }
 
 .yd-quote-button {
-    background: var(--yd-primary);
+    background: #153d31;
 
-    border: 1px solid var(--yd-primary);
+    border: 1px solid #153d31;
 
     color: #fff;
 
     box-shadow:
-        0 6px 18px rgba(11, 99, 206, 0.18);
+        0 6px 18px rgba(21, 61, 49, 0.18);
 }
 
 .yd-quote-button:hover {
-    background: var(--yd-primary-dark);
+    background: #102f26;
 
-    border-color: var(--yd-primary-dark);
+    border-color: #102f26;
 
     transform: translateY(-1px);
 
     box-shadow:
-        0 8px 20px rgba(11, 99, 206, 0.24);
+        0 8px 20px rgba(21, 61, 49, 0.24);
 }
 
 
@@ -1817,19 +1824,23 @@ body {
 
     .yd-header-inner {
         width: min(100% - 28px, 1500px);
-        gap: 10px;
+        gap: 12px;
     }
 
     .yd-brand {
-        min-width: 185px;
+        flex: 0 0 280px !important;
+        width: 280px !important;
+        min-width: 0;
+        max-width: 280px !important;
     }
 
     .yd-brand-text strong {
-        font-size: 13px;
+        font-size: 18px;
     }
 
     .yd-brand-text small {
-        font-size: 8px;
+        font-size: 8px !important;
+        letter-spacing: 0.25px;
     }
 
     .yd-nav-link {
@@ -1846,6 +1857,33 @@ body {
     .yd-quote-button {
         padding-left: 10px;
         padding-right: 10px;
+    }
+
+    .yd-header-actions {
+        flex: 0 0 auto !important;
+        width: max-content !important;
+        justify-content: flex-end !important;
+    }
+
+    .yd-nav-secondary {
+        display: none;
+    }
+
+    .yd-navigation {
+        justify-content: flex-end;
+        gap: 0;
+    }
+}
+
+@media (min-width: 1251px) {
+    .yd-navigation {
+        justify-content: flex-end;
+        gap: 0;
+    }
+
+    .yd-nav-link {
+        padding-right: 5px;
+        padding-left: 5px;
     }
 }
 
@@ -1879,12 +1917,15 @@ body {
     }
 
     .yd-header-actions {
+        flex: 0 0 auto !important;
+        width: max-content !important;
         margin-left: auto;
         gap: 8px;
+        justify-content: flex-end;
     }
 
     .yd-brand {
-        flex: 1;
+        flex: 1 1 auto;
         min-width: 0;
     }
 
@@ -1947,11 +1988,12 @@ body {
     }
 
     .yd-brand-text strong {
-        font-size: 12px;
+        font-size: 14px;
     }
 
     .yd-brand-text small {
-        font-size: 7px;
+        font-size: 7px !important;
+        letter-spacing: 0.25px;
     }
 
     .yd-header-actions {
@@ -2049,11 +2091,11 @@ body {
     }
 
     .yd-brand-text strong {
-        font-size: 10.5px;
+        font-size: 12px;
     }
 
     .yd-brand-text small {
-        font-size: 6.5px;
+        font-size: 7px !important;
     }
 
     .yd-icon-button {
@@ -2116,11 +2158,12 @@ body {
     }
 
     .yd-brand-text strong {
-        font-size: 9px;
+        font-size: 11px;
     }
 
     .yd-brand-text small {
-        font-size: 5.5px;
+        font-size: 6px !important;
+        letter-spacing: 0.15px;
     }
 
     .yd-icon-button {
@@ -2191,7 +2234,7 @@ body.yd-mobile-menu-open {
 .yd-book-button:focus-visible,
 .yd-quote-button:focus-visible {
 
-    outline: 3px solid rgba(37, 99, 235, 0.28);
+    outline: 3px solid rgba(182, 154, 105, 0.55);
 
     outline-offset: 2px;
 }
@@ -2231,7 +2274,7 @@ body.yd-mobile-menu-open {
     .yd-navigation > .yd-nav-item > a,
     .yd-navigation > .yd-nav-item > button {
 
-        font-size: 14px !important;
+        font-size: 13px !important;
 
         line-height: 1.2;
 
