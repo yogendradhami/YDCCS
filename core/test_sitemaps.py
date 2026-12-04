@@ -21,6 +21,7 @@ from core.sitemaps import (
 )
 from services.models import Service
 from core.seo_data import (
+    LOCATION_ALIASES,
     SERVICE_DEFINITIONS,
     get_curated_service_location_slugs,
 )
@@ -82,13 +83,15 @@ class CuratedServiceLocationIndexingTests(TestCase):
         self.assertIn("prospect", locations)
         self.assertNotIn("aldgate", locations)
 
-    def test_generated_sitemap_uses_only_curated_service_locations(self):
+    def test_generated_sitemap_covers_every_supported_service_location(self):
+        service_slugs = [
+            f"{service_slug}-adelaide"
+            for service_slug in SERVICE_DEFINITIONS
+        ] + ["standard-bathroom-cleaning-adelaide"]
+
         class ServiceRows:
             def values_list(self, *args, **kwargs):
-                return [
-                    f"{service_slug}-adelaide"
-                    for service_slug in SERVICE_DEFINITIONS
-                ] + ["standard-bathroom-cleaning-adelaide"]
+                return service_slugs
 
         service_page_slugs.cache_clear()
         try:
@@ -99,26 +102,16 @@ class CuratedServiceLocationIndexingTests(TestCase):
 
         expected_slugs = {
             f"{service_slug}-{location_slug}"
-            for service_slug in (
-                f"{service_slug}-adelaide"
-                for service_slug in SERVICE_DEFINITIONS
-            )
-            for location_slug in get_curated_service_location_slugs(
-                service_slug.removesuffix("-adelaide")
-            )
+            for service_slug in service_slugs
+            for location_slug in LOCATION_ALIASES
+            if location_slug != "adelaide"
         }
-        expected_slugs.update(
-            f"standard-bathroom-cleaning-adelaide-{location_slug}"
-            for location_slug in get_curated_service_location_slugs(
-                "standard-bathroom-cleaning"
-            )
-        )
         self.assertSetEqual(slugs, expected_slugs)
-        self.assertEqual(len(slugs), 242)
+        self.assertEqual(len(slugs), 24 * (len(LOCATION_ALIASES) - 1))
         self.assertIn("carpet-steam-cleaning-adelaide-glenelg", slugs)
-        self.assertNotIn("carpet-steam-cleaning-adelaide-aldgate", slugs)
+        self.assertIn("carpet-steam-cleaning-adelaide-aldgate", slugs)
         self.assertIn("standard-bathroom-cleaning-adelaide-glenelg", slugs)
-        self.assertNotIn("standard-bathroom-cleaning-adelaide-aldgate", slugs)
+        self.assertIn("standard-bathroom-cleaning-adelaide-aldgate", slugs)
 
 
 class LocalServiceSitemapPerformanceTests(TestCase):

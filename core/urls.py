@@ -64,7 +64,7 @@ from .sitemaps import sitemaps
 
 
 logger = logging.getLogger(__name__)
-SITEMAP_CACHE_KEY = "sitemap:response:v3"
+SITEMAP_CACHE_KEY = "sitemap:response:v4"
 SITEMAP_CACHE_TIMEOUT = 24 * 60 * 60
 FALLBACK_SITEMAP_GROUPS = (
     "static",

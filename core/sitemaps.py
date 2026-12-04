@@ -8,7 +8,6 @@ from django.urls import reverse
 from .seo_data import (
     LOCATION_ALIASES,
     SERVICE_DEFINITIONS,
-    get_curated_service_location_slugs,
 )
 from blog.models import BlogPost
 from services.models import Service
@@ -47,7 +46,9 @@ def service_page_slugs():
         )
         base_service_slug = canonical_service_slug.removesuffix("-adelaide")
 
-        for location_slug in get_curated_service_location_slugs(base_service_slug):
+        for location_slug in LOCATION_ALIASES:
+            if location_slug == "adelaide":
+                continue
             slugs.append(f"{canonical_service_slug}-{location_slug}")
 
     return sorted(set(slugs))

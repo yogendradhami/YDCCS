@@ -2913,13 +2913,11 @@ def service_page(request, service_slug):
             "properties, tailored to the surfaces and fixtures you need cleaned."
         )
 
-    # Keep service-location URLs available to visitors, but only allow
-    # explicitly curated service/location combinations to be indexed.
-    curated_location_slugs = get_curated_service_location_slugs(normalized_slug)
+    # Every supported service/location URL is included in the sitemap.
     service["indexable"] = (
         not location
         or location.casefold() == "adelaide"
-        or location_slug in curated_location_slugs
+        or location_slug in LOCATION_ALIASES
     )
 
     if location and location.casefold() != "adelaide":
@@ -3565,7 +3563,7 @@ Thank you for subscribing to the YD Commercial Cleaning Services mailing list.
 
 You are now subscribed to receive our latest cleaning offers, helpful tips, updates and promotions.
 
-As a new subscriber, you are also eligible for our 20% off your first cleaning promotion.
+As a new subscriber, you are also eligible for our 10% off your first cleaning promotion.
 
 Thank you,
 YD Commercial Cleaning Services

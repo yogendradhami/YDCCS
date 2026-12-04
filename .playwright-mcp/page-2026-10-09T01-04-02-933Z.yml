@@ -28,11 +28,11 @@
       - generic [ref=e19]: SPECIAL OFFER
       - generic [ref=e20]:
         - text: Get
-        - strong [ref=e21]: 20% OFF
+        - strong [ref=e21]: 10% OFF
         - text: your first cleaning service
       - generic [ref=e22]:
         - text: "Code:"
-        - strong [ref=e23]: CLEAN20
+        - strong [ref=e23]: CLEAN10
     - button "Close special offer" [ref=e24] [cursor=pointer]: ×
   - banner [ref=e25]:
     - generic [ref=e26]:

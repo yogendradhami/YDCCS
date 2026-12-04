@@ -15,6 +15,7 @@ from django.utils import timezone
 
 from bookings.models import Booking
 from core.seo_data import SERVICE_DEFINITIONS
+from core.sitemaps import LocalServiceSitemap
 from dashboard.models import CompanySettings
 from google_reviews.models import GoogleReview
 from services.models import Service
@@ -213,7 +214,8 @@ class SmokeTest(TestCase):
         self.assertNotIn("<sitemapindex", sitemap)
         sitemap_url_count = sitemap.count("<url>")
         self.assertGreaterEqual(sitemap_url_count, 250)
-        self.assertLess(sitemap_url_count, 1790)
+        self.assertGreater(sitemap_url_count, 1700)
+        self.assertLess(sitemap_url_count, 5000)
         self.assertIn(f"<loc>{settings.SITE_URL}/</loc>", sitemap)
         sitemap_root = ElementTree.fromstring(sitemap_response.content)
         sitemap_urls = [
@@ -225,6 +227,13 @@ class SmokeTest(TestCase):
         self.assertTrue(
             all(url.startswith(f"{settings.SITE_URL}/") for url in sitemap_urls)
         )
+        local_service_sitemap = LocalServiceSitemap()
+        local_service_urls = {
+            f"{settings.SITE_URL}{local_service_sitemap.location(item)}"
+            for item in local_service_sitemap.items()
+        }
+        self.assertGreaterEqual(len(local_service_urls), 1700)
+        self.assertTrue(local_service_urls.issubset(set(sitemap_urls)))
         booking_entry = next(
             entry
             for entry in sitemap_root
@@ -459,7 +468,7 @@ class SmokeTest(TestCase):
                 self.assertIn(expected_title, body)
                 self.assertNotIn("Adelaide Adelaide", body)
 
-    def test_curated_service_locations_are_indexable_and_unprofiled_locations_are_not(self):
+    def test_all_supported_service_locations_are_indexable(self):
         curated = self.client.get(
             "/services/bathroom-cleaning-adelaide-glenelg/"
         )
@@ -474,8 +483,13 @@ class SmokeTest(TestCase):
         )
         self.assertEqual(unprofiled.status_code, 200)
         self.assertIn(
-            'content="noindex, follow"',
+            'content="index, follow"',
             unprofiled.content.decode("utf-8"),
+        )
+        sitemap = self.client.get("/sitemap.xml").content.decode("utf-8")
+        self.assertIn(
+            f"{settings.SITE_URL}/services/bathroom-cleaning-adelaide-aldgate/",
+            sitemap,
         )
 
     @patch("core.views._get_service_google_reviews", return_value=[])
