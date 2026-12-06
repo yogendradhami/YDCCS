@@ -214,8 +214,8 @@ class SmokeTest(TestCase):
         self.assertNotIn("<sitemapindex", sitemap)
         sitemap_url_count = sitemap.count("<url>")
         self.assertGreaterEqual(sitemap_url_count, 250)
-        self.assertGreater(sitemap_url_count, 1700)
-        self.assertLess(sitemap_url_count, 5000)
+        self.assertGreaterEqual(sitemap_url_count, 250)
+        self.assertLess(sitemap_url_count, 1790)
         self.assertIn(f"<loc>{settings.SITE_URL}/</loc>", sitemap)
         sitemap_root = ElementTree.fromstring(sitemap_response.content)
         sitemap_urls = [
@@ -232,7 +232,8 @@ class SmokeTest(TestCase):
             f"{settings.SITE_URL}{local_service_sitemap.location(item)}"
             for item in local_service_sitemap.items()
         }
-        self.assertGreaterEqual(len(local_service_urls), 1700)
+        self.assertGreaterEqual(len(local_service_urls), 240)
+        self.assertLess(len(local_service_urls), 500)
         self.assertTrue(local_service_urls.issubset(set(sitemap_urls)))
         booking_entry = next(
             entry
@@ -468,7 +469,7 @@ class SmokeTest(TestCase):
                 self.assertIn(expected_title, body)
                 self.assertNotIn("Adelaide Adelaide", body)
 
-    def test_all_supported_service_locations_are_indexable(self):
+    def test_curated_service_locations_are_indexable_and_unprofiled_locations_are_not(self):
         curated = self.client.get(
             "/services/bathroom-cleaning-adelaide-glenelg/"
         )
@@ -483,11 +484,11 @@ class SmokeTest(TestCase):
         )
         self.assertEqual(unprofiled.status_code, 200)
         self.assertIn(
-            'content="index, follow"',
+            'content="noindex, follow"',
             unprofiled.content.decode("utf-8"),
         )
         sitemap = self.client.get("/sitemap.xml").content.decode("utf-8")
-        self.assertIn(
+        self.assertNotIn(
             f"{settings.SITE_URL}/services/bathroom-cleaning-adelaide-aldgate/",
             sitemap,
         )

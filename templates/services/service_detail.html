@@ -1286,7 +1286,7 @@ Professional {{ service.title|cut:" Adelaide" }} services in {{ location }}. Rel
       "name": "{{ service.heading|default:service.title|escapejs }}",
       "description": "{{ service.description|default:'Professional cleaning services in Adelaide.'|escapejs }}",
       "provider": {
-        "@id": "{{ site_url|default:'https://www.ydcleaning.com.au'|escapejs }}/#localbusiness"
+        "@id": "{{ site_url|default:'https://ydcleaning.com.au'|escapejs }}/#localbusiness"
       }
       {% if service.packages %}
       ,
