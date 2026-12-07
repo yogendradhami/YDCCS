@@ -2913,12 +2913,11 @@ def service_page(request, service_slug):
             "properties, tailored to the surfaces and fixtures you need cleaned."
         )
 
-    # Only explicitly curated service/location combinations are indexable.
-    curated_location_slugs = get_curated_service_location_slugs(normalized_slug)
+    # All supported service/location combinations are included in the sitemap.
     service["indexable"] = (
         not location
         or location.casefold() == "adelaide"
-        or location_slug in curated_location_slugs
+        or location_slug in LOCATION_ALIASES
     )
 
     if location and location.casefold() != "adelaide":
