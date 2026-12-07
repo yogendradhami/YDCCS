@@ -580,7 +580,7 @@ def search_public_content(query, *, limit=50, offset=0):
 def search_suggestions(request):
     query = request.GET.get("q", "").strip()[:120]
     results, total = search_public_content(query, limit=8)
-    return JsonResponse(
+    response = JsonResponse(
         {
             "success": True,
             "query": query,
@@ -588,6 +588,8 @@ def search_suggestions(request):
             "results": results,
         }
     )
+    response["X-Robots-Tag"] = "noindex, nofollow"
+    return response
 
 
 @require_GET

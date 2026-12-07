@@ -10,6 +10,16 @@ class PublicSiteSearchTests(TestCase):
     def setUp(self):
         clear_public_search_index_cache()
 
+    def test_search_suggestions_response_is_not_indexable(self):
+        response = self.client.get(reverse("site_search_suggestions"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "application/json")
+        self.assertEqual(
+            response["X-Robots-Tag"],
+            "noindex, nofollow",
+        )
+
     def test_search_finds_published_article_body_not_only_its_title(self):
         article = BlogPost.objects.create(
             title="Practical Cleaning Notes",
