@@ -984,6 +984,23 @@ class SmokeTest(TestCase):
                     f"/services/{service_slug}-adelaide/",
                 )
 
+    def test_reported_legacy_public_urls_redirect_to_canonical_destinations(self):
+        legacy_cases = [
+            ("/privacy-policy/", "/privacy/", 301),
+            (
+                "/residential-cleaning-norwood/",
+                "/services/house-cleaning-adelaide-norwood/",
+                301,
+            ),
+        ]
+        for source_url, destination_url, status_code in legacy_cases:
+            with self.subTest(source_url=source_url):
+                response = self.client.get(source_url, follow=False)
+                self.assertEqual(response.status_code, status_code)
+                self.assertEqual(response["Location"], destination_url)
+                final_response = self.client.get(destination_url, follow=False)
+                self.assertEqual(final_response.status_code, 200)
+
     def test_legacy_service_location_urls_redirect_to_adelaide_canonical(self):
         legacy_cases = [
             ("/services/carpet-steam-cleaning-glenelg/", "/services/carpet-steam-cleaning-adelaide-glenelg/"),

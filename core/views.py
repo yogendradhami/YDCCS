@@ -1775,6 +1775,9 @@ def _get_canonical_service_redirect_path(service_slug):
     if not slug:
         return None
 
+    if slug == "residential-cleaning-norwood":
+        return "/services/house-cleaning-adelaide-norwood/"
+
     # Legacy base-service aliases such as:
     # commercial-office-cleaning-adelaide -> commercial-cleaning-adelaide
     # bathroom-deep-cleaning-adelaide -> bathroom-cleaning-adelaide
@@ -2356,16 +2359,16 @@ def _build_service_resource_links(service_slug, location):
     }
 
 def legacy_service_redirect(request, service_slug):
+    canonical_path = _get_canonical_service_redirect_path(service_slug)
+    if canonical_path:
+        return redirect(canonical_path, permanent=True)
+
     normalized_slug = _normalize_service_slug(service_slug)
     if normalized_slug not in SERVICE_DEFINITIONS and not Service.objects.filter(
         is_active=True,
         slug__in=(normalized_slug, f"{normalized_slug}-adelaide"),
     ).exists():
         raise Http404("Service not found")
-
-    canonical_path = _get_canonical_service_redirect_path(service_slug)
-    if canonical_path:
-        return redirect(canonical_path, permanent=True)
 
     return redirect(
         f"/services/{service_slug}/",

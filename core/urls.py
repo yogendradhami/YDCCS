@@ -197,6 +197,11 @@ urlpatterns = [
     path("careers/", careers, name="careers"),
     path("terms/", terms, name="terms"),
     path("privacy/", privacy, name="privacy"),
+    path(
+        "privacy-policy/",
+        RedirectView.as_view(url="/privacy/", permanent=True),
+        name="privacy_policy_redirect",
+    ),
     path("booking-terms/", booking_terms, name="booking_terms"),
     path("legal/", legal, name="legal"),
     path("resources/", resources, name="resources"),
