@@ -11,7 +11,8 @@ const SEARCH_URL = "/analytics/track/search/";
  */
 const EXCLUDED_PATHS = [
     "/analytics/",
-    "/admin/"
+    "/admin/",
+    "/dashboard/"
 ];
 
 function shouldTrack() {
@@ -30,6 +31,43 @@ function getPageUrl() {
     return window.location.pathname + window.location.search;
 }
 
+function getAcquisitionData() {
+    const params = new URLSearchParams(window.location.search);
+
+    return {
+        referrer: document.referrer || "",
+        utm_source: cleanText(params.get("utm_source"), 255),
+        utm_medium: cleanText(params.get("utm_medium"), 255),
+        utm_campaign: cleanText(params.get("utm_campaign"), 255)
+    };
+}
+
+/*
+ * Keep tracking requests in order. The first response sets visitor/session
+ * cookies; serial requests prevent later events racing ahead without them.
+ */
+let trackingQueue = Promise.resolve();
+
+function enqueueTrackingRequest(url, payload) {
+    trackingQueue = trackingQueue
+        .then(function () {
+            return fetch(url, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                credentials: "same-origin",
+                body: JSON.stringify(payload),
+                keepalive: true
+            });
+        })
+        .catch(function () {
+            // Analytics must never interrupt normal website behaviour.
+        });
+
+    return trackingQueue;
+}
+
 function cleanText(value, maxLength) {
     return String(value || "")
         .trim()
@@ -39,24 +77,14 @@ function cleanText(value, maxLength) {
 
 function sendEvent(eventType, element, metadata) {
 
-    const payload = {
+    const payload = Object.assign({
         event_type: eventType,
         page_url: getPageUrl(),
         element: cleanText(element, 500),
         metadata: metadata || {}
-    };
+    }, getAcquisitionData());
 
-    fetch(TRACK_URL, {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json"
-        },
-        credentials: "same-origin",
-        body: JSON.stringify(payload),
-        keepalive: true
-    }).catch(function () {
-        // Analytics must never break the website.
-    });
+    enqueueTrackingRequest(TRACK_URL, payload);
 }
 
 /*
@@ -73,20 +101,10 @@ function sendSearch(query) {
         return;
     }
 
-    fetch(SEARCH_URL, {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json"
-        },
-        credentials: "same-origin",
-        body: JSON.stringify({
-            query: query,
-            page_url: getPageUrl()
-        }),
-        keepalive: true
-    }).catch(function () {
-        // Analytics must never interrupt normal search.
-    });
+    enqueueTrackingRequest(SEARCH_URL, Object.assign({
+        query: query,
+        page_url: getPageUrl()
+    }, getAcquisitionData()));
 }
 
 /*
@@ -406,6 +424,7 @@ function getFormType(form) {
 function trackForms() {
 
     const startedForms = new WeakSet();
+    const submittedForms = new WeakSet();
 
     document.addEventListener("focusin", function (event) {
 
@@ -429,15 +448,19 @@ function trackForms() {
 
         startedForms.add(form);
 
-        sendEvent(
-            "FORM_START",
-            formType,
-            {
-                form_type: formType,
-                form_id: form.id || "",
-                action: form.getAttribute("action") || ""
-            }
-        );
+        const metadata = {
+            form_type: formType,
+            form_id: form.id || "",
+            action: form.getAttribute("action") || ""
+        };
+
+        sendEvent("FORM_START", formType, metadata);
+
+        if (formType === "quote") {
+            sendEvent("QUOTE_START", "quote", metadata);
+        } else if (formType === "booking") {
+            sendEvent("BOOKING_START", "booking", metadata);
+        }
     });
 
     document.addEventListener("submit", function (event) {
@@ -459,9 +482,11 @@ function trackForms() {
 
         const formType = getFormType(form);
 
-        if (!formType) {
+        if (!formType || submittedForms.has(form)) {
             return;
         }
+
+        submittedForms.add(form);
 
         const metadata = {
             form_type: formType,
