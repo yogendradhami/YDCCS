@@ -611,6 +611,8 @@ def analytics_dashboard(request):
         page_url__icontains="/analytics/"
     ).exclude(
         page_url__icontains="/admin/"
+    ).exclude(
+        page_url__icontains="/dashboard/"
     )
 
     period_page_views = period_events.filter(
@@ -681,7 +683,7 @@ def analytics_dashboard(request):
         ActivityEvent.objects
         .filter(created_at__gte=now - timedelta(minutes=5))
         .exclude(page_url__icontains="/analytics/")
-        .exclude(page_url__icontains="/admin/").exclude(page_url__icontains="/dashboard/")
+        .exclude(page_url__icontains="/admin/")
         .exclude(page_url__icontains="/dashboard/")
         .values_list("session_id", flat=True)
         .distinct()
@@ -708,6 +710,8 @@ def analytics_dashboard(request):
         event_type="PAGE_VIEW",
     ).exclude(page_url__icontains="/analytics/").exclude(
         page_url__icontains="/admin/"
+    ).exclude(
+        page_url__icontains="/dashboard/"
     ).count()
 
     # ======================================================
