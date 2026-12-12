@@ -99,10 +99,31 @@ def get_or_create_session(request, visitor, data=None):
             session = None
 
     if session is None:
+        # The tracking POST's HTTP Referer is normally the current page,
+        # not the visitor's acquisition source. Use document.referrer sent
+        # by the browser and discard same-site referrals.
+        referrer = str(data.get("referrer") or "").strip()[:1000]
+        try:
+            parsed_referrer = urlsplit(referrer)
+            referrer_host = (parsed_referrer.hostname or "").lower()
+            current_host = (
+                urlsplit("//" + request.get_host()).hostname or ""
+            ).lower()
+            referrer_site = referrer_host.removeprefix("www.")
+            current_site = current_host.removeprefix("www.")
+            if (
+                parsed_referrer.scheme not in {"http", "https"}
+                or not referrer_host
+                or referrer_site == current_site
+            ):
+                referrer = ""
+        except (TypeError, ValueError):
+            referrer = ""
+
         session = VisitorSession.objects.create(
             visitor=visitor,
             landing_page=str(data.get("page_url", ""))[:1000],
-            referrer=request.META.get("HTTP_REFERER", "")[:1000],
+            referrer=referrer,
             utm_source=str(data.get("utm_source", ""))[:255],
             utm_medium=str(data.get("utm_medium", ""))[:255],
             utm_campaign=str(data.get("utm_campaign", ""))[:255],
@@ -254,6 +275,12 @@ def track_event(request):
     if (
         "/analytics/" in page_url.lower()
         or "/admin/" in page_url.lower()
+        or "/dashboard/" in page_url.lower()
+        or (
+            getattr(request, "user", None)
+            and request.user.is_authenticated
+            and request.user.is_staff
+        )
     ):
         return JsonResponse(
             {
@@ -419,6 +446,12 @@ def track_search(request):
     if (
         "/analytics/" in page_url.lower()
         or "/admin/" in page_url.lower()
+        or "/dashboard/" in page_url.lower()
+        or (
+            getattr(request, "user", None)
+            and request.user.is_authenticated
+            and request.user.is_staff
+        )
     ):
         return JsonResponse(
             {
@@ -584,7 +617,11 @@ def analytics_dashboard(request):
         event_type="PAGE_VIEW",
     )
 
+    period_session_ids = period_events.values_list(
+        "session_id", flat=True
+    ).distinct()
     period_sessions = VisitorSession.objects.filter(
+        pk__in=period_session_ids,
         started_at__gte=period_start,
         started_at__lt=now,
     )
@@ -605,7 +642,7 @@ def analytics_dashboard(request):
             created_at__lt=period_start,
         )
         .exclude(page_url__icontains="/analytics/")
-        .exclude(page_url__icontains="/admin/")
+        .exclude(page_url__icontains="/admin/").exclude(page_url__icontains="/dashboard/")
         .values("visitor_id")
         .distinct()
         .count()
@@ -613,21 +650,24 @@ def analytics_dashboard(request):
 
     total_visitors = Visitor.objects.count()
 
+    # Classify visitors relative to the selected reporting window.
+    # A visitor first seen during this window remains a new visitor for
+    # this report even if they return later in the same window.
     returning_visitors = (
         period_events
-        .filter(
-            visitor__is_returning=True,
-        )
+        .filter(visitor__first_seen__lt=period_start)
         .values("visitor_id")
         .distinct()
         .count()
     )
 
-    new_visitors = Visitor.objects.filter(
-        first_seen__gte=period_start,
-        first_seen__lt=now,
-        is_returning=False,
-    ).count()
+    new_visitors = (
+        period_events
+        .filter(visitor__first_seen__gte=period_start)
+        .values("visitor_id")
+        .distinct()
+        .count()
+    )
 
     # ======================================================
     # SESSIONS
@@ -637,9 +677,19 @@ def analytics_dashboard(request):
 
     total_sessions = VisitorSession.objects.count()
 
+    active_session_ids = (
+        ActivityEvent.objects
+        .filter(created_at__gte=now - timedelta(minutes=5))
+        .exclude(page_url__icontains="/analytics/")
+        .exclude(page_url__icontains="/admin/").exclude(page_url__icontains="/dashboard/")
+        .exclude(page_url__icontains="/dashboard/")
+        .values_list("session_id", flat=True)
+        .distinct()
+    )
     active_visitors = (
         VisitorSession.objects
         .filter(
+            pk__in=active_session_ids,
             last_activity__gte=now - timedelta(minutes=5),
             is_active=True,
         )
@@ -742,7 +792,7 @@ def analytics_dashboard(request):
         period_page_views
         .exclude(page_url="")
         .exclude(page_url__icontains="/analytics/")
-        .exclude(page_url__icontains="/admin/")
+        .exclude(page_url__icontains="/admin/").exclude(page_url__icontains="/dashboard/")
         .values("page_url")
         .annotate(total=Count("id"))
         .order_by("-total")[:10]
@@ -787,7 +837,7 @@ def analytics_dashboard(request):
         )
         .exclude(query="")
         .exclude(page_url__icontains="/analytics/")
-        .exclude(page_url__icontains="/admin/")
+        .exclude(page_url__icontains="/admin/").exclude(page_url__icontains="/dashboard/")
         .values("query")
         .annotate(total=Count("id"))
         .order_by("-total")[:10]
@@ -1042,6 +1092,9 @@ def analytics_dashboard(request):
         .exclude(
             page_url__icontains="/admin/"
         )
+        .exclude(
+            page_url__icontains="/dashboard/"
+        )
         .order_by("-created_at")[:12]
     )
 
@@ -1056,7 +1109,7 @@ def analytics_dashboard(request):
             created_at__lt=today_start,
         )
         .exclude(page_url__icontains="/analytics/")
-        .exclude(page_url__icontains="/admin/")
+        .exclude(page_url__icontains="/admin/").exclude(page_url__icontains="/dashboard/")
         .values("visitor_id")
         .distinct()
         .count()
@@ -1113,7 +1166,7 @@ def analytics_dashboard(request):
             created_at__lt=now,
         )
         .exclude(page_url__icontains="/analytics/")
-        .exclude(page_url__icontains="/admin/")
+        .exclude(page_url__icontains="/admin/").exclude(page_url__icontains="/dashboard/")
         .values("visitor_id")
         .distinct()
         .count()
