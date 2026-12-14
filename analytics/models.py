@@ -53,6 +53,12 @@ class VisitorSession(models.Model):
     Represents one visit/session from a visitor.
     """
 
+    TRAFFIC_QUALITY_CHOICES = [
+        ("human", "Human"),
+        ("automated", "Automated"),
+        ("suspicious", "Suspicious"),
+    ]
+
     session_id = models.UUIDField(
         default=uuid.uuid4,
         unique=True,
@@ -107,6 +113,13 @@ class VisitorSession(models.Model):
     )
 
     is_active = models.BooleanField(default=True)
+
+    traffic_quality = models.CharField(
+        max_length=20,
+        choices=TRAFFIC_QUALITY_CHOICES,
+        default="human",
+        db_index=True,
+    )
 
     def __str__(self):
         return f"Session {self.session_id}"
@@ -174,6 +187,13 @@ class ActivityEvent(models.Model):
         blank=True,
     )
 
+    idempotency_key = models.CharField(
+        max_length=255,
+        blank=True,
+        null=True,
+        unique=True,
+    )
+
     created_at = models.DateTimeField(
         auto_now_add=True,
         db_index=True,
@@ -221,3 +241,57 @@ class SearchEvent(models.Model):
 
     def __str__(self):
         return self.query
+
+
+class GoogleMarketingCredential(models.Model):
+    PROVIDER_CHOICES = [
+        ("search_console", "Google Search Console"),
+        ("google_ads", "Google Ads"),
+    ]
+
+    provider = models.CharField(
+        max_length=30,
+        choices=PROVIDER_CHOICES,
+        unique=True,
+    )
+    encrypted_credentials = models.TextField()
+    connected_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return self.get_provider_display()
+
+
+class WebsiteIntelligenceReport(models.Model):
+    PERIOD_CHOICES = [
+        ("weekly", "Weekly"),
+        ("monthly", "Monthly"),
+    ]
+
+    period_type = models.CharField(max_length=10, choices=PERIOD_CHOICES)
+    period_start = models.DateField()
+    period_end = models.DateField()
+    summary = models.JSONField(default=dict)
+    generated_at = models.DateTimeField(auto_now=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-period_end", "-generated_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=("period_type", "period_start", "period_end"),
+                name="analytics_unique_website_intelligence_period",
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=("period_type", "-period_end"),
+                name="analytics_intel_period_end_idx",
+            ),
+        ]
+
+    def __str__(self):
+        return (
+            f"{self.get_period_type_display()} website intelligence "
+            f"{self.period_start} to {self.period_end}"
+        )

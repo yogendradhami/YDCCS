@@ -1122,6 +1122,7 @@ class PublicBookingWorkflowTests(TestCase):
         response = self.client.get(reverse("booking"))
 
         self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'data-analytics-form="booking"')
         self.assertTrue(response.context["form"].is_bound is False)
         for field in ("name", "email", "phone", "workflow_key"):
             self.assertIn(field, response.context["form"].fields)
@@ -1136,12 +1137,14 @@ class PublicBookingWorkflowTests(TestCase):
         data = self.booking_data(workflow_key)
 
         mark_public_email_verified(self.client, data["email"])
-        first = self.client.post(reverse("booking"), data)
+        first = self.client.post(reverse("booking"), data, follow=True)
         mark_public_email_verified(self.client, data["email"])
-        second = self.client.post(reverse("booking"), data)
+        second = self.client.post(reverse("booking"), data, follow=True)
 
         self.assertRedirects(first, reverse("home"))
         self.assertRedirects(second, reverse("home"))
+        self.assertContains(first, "analytics-booking-success")
+        self.assertContains(second, "analytics-booking-success")
         self.assertEqual(Booking.objects.count(), 1)
         self.assertEqual(Customer.objects.count(), 1)
         send_email.assert_called_once()

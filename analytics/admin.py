@@ -43,6 +43,7 @@ class VisitorSessionAdmin(admin.ModelAdmin):
         "last_activity",
         "landing_page",
         "is_active",
+        "traffic_quality",
     )
 
     search_fields = (
@@ -53,6 +54,7 @@ class VisitorSessionAdmin(admin.ModelAdmin):
 
     list_filter = (
         "is_active",
+        "traffic_quality",
     )
 
     readonly_fields = (

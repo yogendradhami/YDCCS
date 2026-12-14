@@ -549,6 +549,13 @@ USE_I18N = True
 
 USE_TZ = True
 
+ANALYTICS_SESSION_TIMEOUT_MINUTES = env.int(
+    "ANALYTICS_SESSION_TIMEOUT_MINUTES",
+    default=30,
+)
+if ANALYTICS_SESSION_TIMEOUT_MINUTES < 1:
+    raise ValueError("ANALYTICS_SESSION_TIMEOUT_MINUTES must be at least 1.")
+
 
 # ==========================================================
 # SECURITY HEADERS
@@ -775,6 +782,60 @@ GOOGLE_EMPLOYEE_REDIRECT_URI = env.str(
         f"{SITE_URL}/employee/google/oauth/callback/"
     ),
 )
+
+GOOGLE_MARKETING_CLIENT_ID = env.str(
+    "GOOGLE_MARKETING_CLIENT_ID",
+    default="",
+).strip()
+
+GOOGLE_MARKETING_CLIENT_SECRET = env.str(
+    "GOOGLE_MARKETING_CLIENT_SECRET",
+    default="",
+).strip()
+
+GOOGLE_MARKETING_REDIRECT_URI = env.str(
+    "GOOGLE_MARKETING_REDIRECT_URI",
+    default=f"{SITE_URL}/analytics/integrations/google/callback/",
+).strip()
+
+GOOGLE_MARKETING_TOKEN_ENCRYPTION_KEY = env.str(
+    "GOOGLE_MARKETING_TOKEN_ENCRYPTION_KEY",
+    default="",
+).strip()
+
+GOOGLE_SEARCH_CONSOLE_SITE_URL = env.str(
+    "GOOGLE_SEARCH_CONSOLE_SITE_URL",
+    default="",
+).strip()
+
+GOOGLE_ADS_CUSTOMER_ID = env.str(
+    "GOOGLE_ADS_CUSTOMER_ID",
+    default="",
+).strip()
+
+GOOGLE_ADS_LOGIN_CUSTOMER_ID = env.str(
+    "GOOGLE_ADS_LOGIN_CUSTOMER_ID",
+    default="",
+).strip()
+
+GOOGLE_ADS_DEVELOPER_TOKEN = env.str(
+    "GOOGLE_ADS_DEVELOPER_TOKEN",
+    default="",
+).strip()
+
+GOOGLE_ADS_API_VERSION = env.str(
+    "GOOGLE_ADS_API_VERSION",
+    default="v26",
+).strip()
+
+GOOGLE_MARKETING_API_CACHE_SECONDS = env.int(
+    "GOOGLE_MARKETING_API_CACHE_SECONDS",
+    default=900,
+)
+if not 60 <= GOOGLE_MARKETING_API_CACHE_SECONDS <= 3600:
+    raise ValueError(
+        "GOOGLE_MARKETING_API_CACHE_SECONDS must be between 60 and 3600."
+    )
 
 
 # ==========================================================

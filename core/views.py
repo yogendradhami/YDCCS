@@ -3323,6 +3323,7 @@ def booking(request):
             messages.success(
                 request,
                 "Your booking request has already been submitted successfully.",
+                extra_tags="analytics-booking-success",
             )
             return redirect("home")
         form = PublicBookingForm(
@@ -3396,7 +3397,8 @@ def booking(request):
 
                 messages.success(
                     request,
-                    "Your booking request has been submitted successfully."
+                    "Your booking request has been submitted successfully.",
+                    extra_tags="analytics-booking-success",
                 )
 
                 return redirect("home")

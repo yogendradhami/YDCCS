@@ -90,7 +90,11 @@ document.addEventListener("DOMContentLoaded", function () {
 		});
 
 		form.addEventListener("submit", async function (event) {
-			if (!window.fetch || form.dataset.submitting === "true") return;
+			if (!window.fetch) return;
+			if (form.dataset.submitting === "true") {
+				event.preventDefault();
+				return;
+			}
 			event.preventDefault();
 			form.dataset.submitting = "true";
 			if (button) button.disabled = true;
@@ -102,6 +106,8 @@ document.addEventListener("DOMContentLoaded", function () {
 				var token = await getRecaptchaToken(form.dataset.recaptchaSiteKey || "");
 				var tokenField = form.querySelector('[name="g_recaptcha_response"]');
 				if (tokenField && token) tokenField.value = token;
+				var workflowField = form.elements.namedItem("workflow_key");
+				var submittedWorkflowKey = workflowField && workflowField.value;
 
 				var response = await fetch(form.action || window.location.href, {
 					method: "POST",
@@ -117,8 +123,19 @@ document.addEventListener("DOMContentLoaded", function () {
 				showErrors(result.errors || {});
 				showFeedback(result.message || "We couldn't complete your request right now. Please try again or contact us directly.", result.success ? "success" : "error");
 				if (result.success) {
+					if (submittedWorkflowKey) {
+						try {
+							document.dispatchEvent(new CustomEvent("ydAnalyticsConversion", {
+								detail: {
+									eventType: "QUOTE_SUBMIT",
+									idempotencyKey: "quote:" + submittedWorkflowKey
+								}
+							}));
+						} catch (analyticsError) {
+							// Analytics must not interfere with a successful quote submission.
+						}
+					}
 					form.reset();
-					var workflowField = form.elements.namedItem("workflow_key");
 					if (workflowField && result.workflow_key) {
 						workflowField.value = result.workflow_key;
 					}

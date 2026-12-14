@@ -28,7 +28,7 @@ if (!shouldTrack()) {
 }
 
 function getPageUrl() {
-    return window.location.pathname + window.location.search;
+    return window.location.pathname;
 }
 
 function getAcquisitionData() {
@@ -38,7 +38,8 @@ function getAcquisitionData() {
         referrer: document.referrer || "",
         utm_source: cleanText(params.get("utm_source"), 255),
         utm_medium: cleanText(params.get("utm_medium"), 255),
-        utm_campaign: cleanText(params.get("utm_campaign"), 255)
+        utm_campaign: cleanText(params.get("utm_campaign"), 255),
+        visitor_id: getVisitorId()
     };
 }
 
@@ -61,11 +62,103 @@ function enqueueTrackingRequest(url, payload) {
                 keepalive: true
             });
         })
+        .then(function (response) {
+            if (!response.ok) {
+                return;
+            }
+            return response.json().then(function (result) {
+                rememberVisitorId(result.visitor_id);
+            });
+        })
         .catch(function () {
             // Analytics must never interrupt normal website behaviour.
         });
 
     return trackingQueue;
+}
+
+function createEventId() {
+    if (window.crypto && typeof window.crypto.randomUUID === "function") {
+        return window.crypto.randomUUID();
+    }
+
+    return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function (char) {
+        const random = Math.random() * 16 | 0;
+        return (char === "x" ? random : (random & 3 | 8)).toString(16);
+    });
+}
+
+function getVisitorId() {
+    const storageKey = "ydAnalyticsVisitor";
+    const maxAge = 365 * 24 * 60 * 60 * 1000;
+
+    try {
+        const stored = JSON.parse(localStorage.getItem(storageKey) || "null");
+        const now = Date.now();
+        if (
+            stored &&
+            /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(stored.id || "") &&
+            Number.isFinite(stored.lastSeen) &&
+            now - stored.lastSeen < maxAge
+        ) {
+            stored.lastSeen = now;
+            localStorage.setItem(storageKey, JSON.stringify(stored));
+            return stored.id;
+        }
+
+        const id = createEventId();
+        localStorage.setItem(storageKey, JSON.stringify({
+            id: id,
+            lastSeen: now
+        }));
+        return id;
+    } catch (error) {
+        return "";
+    }
+}
+
+function rememberVisitorId(visitorId) {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(visitorId || "")) {
+        return;
+    }
+
+    try {
+        localStorage.setItem("ydAnalyticsVisitor", JSON.stringify({
+            id: visitorId,
+            lastSeen: Date.now()
+        }));
+    } catch (error) {
+        // The HttpOnly visitor cookie remains the primary identifier.
+    }
+}
+
+function safePath(value) {
+    try {
+        const url = new URL(value, window.location.origin);
+        if (url.protocol !== "http:" && url.protocol !== "https:") {
+            return "";
+        }
+        return url.pathname;
+    } catch (error) {
+        return "";
+    }
+}
+
+function hasSensitiveControls(form) {
+    if (!form || !form.querySelectorAll) {
+        return false;
+    }
+
+    return Array.from(form.querySelectorAll("input, textarea, select")).some(function (field) {
+        const identity = [
+            field.type,
+            field.name,
+            field.id,
+            field.autocomplete
+        ].join(" ").toLowerCase();
+        return field.type === "password" ||
+            /password|passwd|secret|credit.?card|cc-number|cc-exp|cc-csc|cvv|cvc|payment|bank.?account/.test(identity);
+    });
 }
 
 function cleanText(value, maxLength) {
@@ -75,13 +168,14 @@ function cleanText(value, maxLength) {
         .substring(0, maxLength || 200);
 }
 
-function sendEvent(eventType, element, metadata) {
+function sendEvent(eventType, element, metadata, idempotencyKey) {
 
     const payload = Object.assign({
         event_type: eventType,
         page_url: getPageUrl(),
         element: cleanText(element, 500),
-        metadata: metadata || {}
+        metadata: metadata || {},
+        idempotency_key: idempotencyKey || createEventId()
     }, getAcquisitionData());
 
     enqueueTrackingRequest(TRACK_URL, payload);
@@ -100,12 +194,38 @@ function sendSearch(query) {
     if (!query) {
         return;
     }
+    if (
+        /\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b/.test(query) ||
+        query.replace(/\D/g, "").length >= 13 ||
+        (query.replace(/\D/g, "").length >= 8 &&
+            query.replace(/\D/g, "").length / query.length >= 0.4)
+    ) {
+        return;
+    }
+
+    const now = Date.now();
+    const lastSearch = lastTrackedSearch;
+    if (
+        lastSearch &&
+        lastSearch.query === query &&
+        lastSearch.pageUrl === getPageUrl() &&
+        now - lastSearch.time < 500
+    ) {
+        return;
+    }
+    lastTrackedSearch = {
+        query: query,
+        pageUrl: getPageUrl(),
+        time: now
+    };
 
     enqueueTrackingRequest(SEARCH_URL, Object.assign({
         query: query,
         page_url: getPageUrl()
     }, getAcquisitionData()));
 }
+
+let lastTrackedSearch = null;
 
 /*
  * Find a search input anywhere on the page.
@@ -116,7 +236,7 @@ function getSearchInput(container) {
         return null;
     }
 
-    return container.querySelector(
+    const input = container.querySelector(
         'input[type="search"], ' +
         'input[name="q"], ' +
         'input[name="query"], ' +
@@ -124,6 +244,10 @@ function getSearchInput(container) {
         'input[id*="search" i], ' +
         'input[class*="search" i]'
     );
+    if (!input || hasSensitiveControls(input.form)) {
+        return null;
+    }
+    return input;
 }
 
 /*
@@ -262,6 +386,10 @@ function trackClicks() {
 
         const href = target.getAttribute("href") || "";
 
+        if (hasSensitiveControls(target.closest("form"))) {
+            return;
+        }
+
         const analyticsValue =
             target.getAttribute("data-analytics") || "";
 
@@ -303,7 +431,7 @@ function trackClicks() {
             analyticsValue === "quote_start"
         ) {
 
-            eventType = "QUOTE_START";
+            eventType = "CTA_CLICK";
 
         }
 
@@ -316,7 +444,7 @@ function trackClicks() {
             analyticsValue === "booking_start"
         ) {
 
-            eventType = "BOOKING_START";
+            eventType = "CTA_CLICK";
 
         }
 
@@ -375,7 +503,7 @@ function trackClicks() {
             eventType,
             text,
             {
-                href: href.substring(0, 500)
+                href: safePath(href)
             }
         );
     });
@@ -423,8 +551,48 @@ function getFormType(form) {
 
 function trackForms() {
 
-    const startedForms = new WeakSet();
-    const submittedForms = new WeakSet();
+    const startedForms = new WeakMap();
+
+    function sendFormStart(form, formType) {
+        const workflowField = form.elements.namedItem("workflow_key");
+        const workflowKey = workflowField && workflowField.value;
+        if (startedForms.get(form) === (workflowKey || "")) {
+            return;
+        }
+        startedForms.set(form, workflowKey || "");
+
+        const eventKey = workflowKey &&
+            (formType === "quote" || formType === "booking")
+            ? formType + ":" + workflowKey
+            : "";
+        const metadata = {
+            form_type: formType,
+            form_id: cleanText(form.id || "", 100),
+            action: safePath(form.getAttribute("action") || window.location.pathname)
+        };
+
+        sendEvent(
+            "FORM_START",
+            formType,
+            metadata,
+            eventKey ? eventKey + ":form-start" : ""
+        );
+        if (formType === "quote") {
+            sendEvent(
+                "QUOTE_START",
+                "quote",
+                metadata,
+                eventKey ? eventKey + ":start" : ""
+            );
+        } else if (formType === "booking") {
+            sendEvent(
+                "BOOKING_START",
+                "booking",
+                metadata,
+                eventKey ? eventKey + ":start" : ""
+            );
+        }
+    }
 
     document.addEventListener("focusin", function (event) {
 
@@ -442,25 +610,11 @@ function trackForms() {
 
         const formType = getFormType(form);
 
-        if (!formType || startedForms.has(form)) {
+        if (!formType) {
             return;
         }
 
-        startedForms.add(form);
-
-        const metadata = {
-            form_type: formType,
-            form_id: form.id || "",
-            action: form.getAttribute("action") || ""
-        };
-
-        sendEvent("FORM_START", formType, metadata);
-
-        if (formType === "quote") {
-            sendEvent("QUOTE_START", "quote", metadata);
-        } else if (formType === "booking") {
-            sendEvent("BOOKING_START", "booking", metadata);
-        }
+        sendFormStart(form, formType);
     });
 
     document.addEventListener("submit", function (event) {
@@ -482,70 +636,78 @@ function trackForms() {
 
         const formType = getFormType(form);
 
-        if (!formType || submittedForms.has(form)) {
+        if (!formType) {
             return;
         }
 
-        submittedForms.add(form);
+        sendFormStart(form, formType);
 
         const metadata = {
             form_type: formType,
-            form_id: form.id || "",
-            action: form.getAttribute("action") || ""
+            form_id: cleanText(form.id || "", 100),
+            action: safePath(form.getAttribute("action") || window.location.pathname)
         };
 
-        /*
-         * Contact
-         */
-        if (formType === "contact") {
+        sendEvent("FORM_SUBMIT", formType, metadata);
 
-            sendEvent(
-                "FORM_SUBMIT",
-                "contact",
-                metadata
-            );
-
-            return;
-        }
-
-        /*
-         * Quote
-         */
-        if (formType === "quote") {
-
-            sendEvent(
-                "FORM_SUBMIT",
-                "quote",
-                metadata
-            );
-
-            sendEvent(
-                "QUOTE_SUBMIT",
-                "quote",
-                metadata
-            );
-
-            return;
-        }
-
-        /*
-         * Booking
-         */
         if (formType === "booking") {
+            const workflowField = form.elements.namedItem("workflow_key");
+            const workflowKey = workflowField && workflowField.value;
+            if (workflowKey) {
+                try {
+                    sessionStorage.setItem("ydAnalyticsPendingBooking", JSON.stringify({
+                        idempotencyKey: "booking:" + workflowKey,
+                        sourcePath: window.location.pathname,
+                        createdAt: Date.now()
+                    }));
+                } catch (error) {
+                    // Analytics storage is optional and must not interrupt submission.
+                }
+            }
+        }
+    });
+}
 
-            sendEvent(
-                "FORM_SUBMIT",
-                "booking",
-                metadata
-            );
+function trackConfirmedConversions() {
+    document.addEventListener("ydAnalyticsConversion", function (event) {
+        const detail = event.detail || {};
+        if (detail.eventType !== "QUOTE_SUBMIT" || !detail.idempotencyKey) {
+            return;
+        }
+        sendEvent(
+            detail.eventType,
+            "quote",
+            { form_type: "quote" },
+            detail.idempotencyKey
+        );
+    });
 
+    const confirmation = document.querySelector(".analytics-booking-success");
+    if (!confirmation) {
+        return;
+    }
+
+    try {
+        const pending = JSON.parse(
+            sessionStorage.getItem("ydAnalyticsPendingBooking") || "null"
+        );
+        sessionStorage.removeItem("ydAnalyticsPendingBooking");
+        if (
+            pending &&
+            pending.idempotencyKey &&
+            pending.sourcePath !== window.location.pathname &&
+            Date.now() - pending.createdAt < 5 * 60 * 1000
+        ) {
             sendEvent(
                 "BOOKING_COMPLETE",
                 "booking",
-                metadata
+                { form_type: "booking" },
+                pending.idempotencyKey
             );
         }
-    });
+    } catch (error) {
+        // Analytics storage is optional and must not interrupt page rendering.
+    }
 }
 
 /*
@@ -611,6 +773,7 @@ function trackScrollDepth() {
 
 function initialiseAnalytics() {
 
+    trackConfirmedConversions();
     trackPageView();
     trackClicks();
     trackForms();

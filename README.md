@@ -78,8 +78,27 @@ Tests use Django's test email backend (`locmem`) to capture outgoing messages.
 - `ADMIN_EMAIL` — admin notification address.
 - `RESEND_API_KEY` — API key for Resend if used.
 - `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` / `GOOGLE_REDIRECT_URI` — Google OAuth settings.
+- `GOOGLE_MARKETING_CLIENT_ID` / `GOOGLE_MARKETING_CLIENT_SECRET` — optional, separate OAuth client for analytics reporting.
+- `GOOGLE_MARKETING_REDIRECT_URI` — callback URL registered with that OAuth client; defaults to `${SITE_URL}/analytics/integrations/google/callback/`.
+- `GOOGLE_MARKETING_TOKEN_ENCRYPTION_KEY` — optional Fernet key used to encrypt marketing OAuth credentials at rest. Generate a dedicated key with `Fernet.generate_key()` and keep it outside source control.
+- `GOOGLE_SEARCH_CONSOLE_SITE_URL` — Search Console property, either a verified URL prefix or `sc-domain:example.com`.
+- `GOOGLE_ADS_CUSTOMER_ID` / `GOOGLE_ADS_DEVELOPER_TOKEN` — optional Google Ads reporting account and API access.
+- `GOOGLE_ADS_LOGIN_CUSTOMER_ID` — optional manager account ID for Google Ads API requests.
+- `GOOGLE_ADS_API_VERSION` — Google Ads API version; defaults to `v26`.
+- `GOOGLE_MARKETING_API_CACHE_SECONDS` — optional report cache duration from 60 to 3600 seconds; defaults to 900.
 - `TWILIO_ACCOUNT_SID` / `TWILIO_AUTH_TOKEN` / `TWILIO_PHONE_NUMBER` — Twilio SMS settings.
 - `STRIPE_SECRET_KEY` / `STRIPE_PUBLISHABLE_KEY` / `STRIPE_CURRENCY` — Stripe payment settings.
+
+Google marketing reporting is optional and is not required for the website analytics dashboard to work. Connect or reconnect providers from the staff-only analytics dashboard. Search Console requests use its read-only scope; Google Ads uses the Ads API OAuth scope, while this application only issues the reporting `googleAds:searchStream` request and does not implement write operations. OAuth credentials are encrypted before database storage. Ads conversion value and ROAS are platform-reported and are not represented as confirmed YDCCS revenue.
+
+Website intelligence reports are generated from aggregate stored analytics by a staff-reviewed rules engine; no external AI service is called. After applying the additive analytics migrations, schedule the management command with the application's existing external scheduler (no web-process scheduler or production setting is added). For example, run weekly reports shortly after midnight Adelaide time each Monday and monthly reports shortly after midnight on the first:
+
+```bash
+venv/bin/python manage.py generate_website_intelligence_reports --period weekly
+venv/bin/python manage.py generate_website_intelligence_reports --period monthly
+```
+
+The command refreshes each completed period idempotently. `--as-of YYYY-MM-DD` can be used to select an Adelaide-local reference date for a manual run, and `--period both` generates both report types.
 
 Docker deployment
 - The project Dockerfile is configured to launch the `ydcleaning` Django project package with Gunicorn.

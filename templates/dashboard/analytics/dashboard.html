@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static tz %}
 {% block title %}Website intelligence | YD Cleaning{% endblock %}
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/dashboard/finance-suite.css' %}">
@@ -22,34 +22,172 @@
     </header>
 
     <section class="wa-toolbar" aria-label="Analytics reporting period">
-        <div><span class="wa-kicker">Reporting window</span><strong>{{ period_label }}</strong><small>Compared with the previous {{ period_days }} day{{ period_days|pluralize }}</small></div>
+        <div><span class="wa-kicker">Reporting window · Adelaide time</span><strong>{{ period_label }}</strong><small>Compared with the {{ comparison_label }}</small></div>
         <nav class="wa-period" aria-label="Select period">
             <a href="?period=today" {% if selected_period == "today" %}aria-current="page"{% endif %}>Today</a>
+            <a href="?period=yesterday" {% if selected_period == "yesterday" %}aria-current="page"{% endif %}>Yesterday</a>
             <a href="?period=7days" {% if selected_period == "7days" %}aria-current="page"{% endif %}>7 days</a>
             <a href="?period=30days" {% if selected_period == "30days" %}aria-current="page"{% endif %}>30 days</a>
+            <a href="?period=90days" {% if selected_period == "90days" %}aria-current="page"{% endif %}>90 days</a>
+            <a href="?period=this_month" {% if selected_period == "this_month" %}aria-current="page"{% endif %}>This month</a>
+            <a href="?period=previous_month" {% if selected_period == "previous_month" %}aria-current="page"{% endif %}>Previous month</a>
         </nav>
+        <form class="wa-custom-range" method="get" aria-label="Custom analytics date range">
+            <input type="hidden" name="period" value="custom">
+            <label>From <input type="date" name="start_date" value="{{ start_date|date:'Y-m-d' }}" required></label>
+            <label>To <input type="date" name="end_date" value="{{ end_date|date:'Y-m-d' }}" required></label>
+            <button type="submit">Apply</button>
+        </form>
     </section>
 
-    <section class="wa-kpi-grid" aria-label="Website overview">
+    {% if not sessions_period %}
+        <div class="wa-period-notice" role="status">
+            <strong>No human sessions were recorded during {{ period_label|lower }}.</strong>
+            {% if total_sessions %}
+                <span>{{ total_sessions }} human session{{ total_sessions|pluralize }} exist in all-time history{% if latest_public_activity_at %}; latest tracked public activity was {{ latest_public_activity_at|timezone:"Australia/Adelaide"|date:"j M Y, H:i" }} Adelaide time{% endif %}.</span>
+            {% else %}
+                <span>No human public sessions have been recorded in this database yet.</span>
+            {% endif %}
+            <small>Authenticated staff, admin and dashboard activity is intentionally excluded from visitor analytics.</small>
+        </div>
+    {% endif %}
+
+    <nav class="wa-section-nav" aria-label="Analytics dashboard sections">
+        <a href="#overview">Overview</a>
+        <a href="#intelligence">Insights</a>
+        <a href="#traffic">Traffic</a>
+        <a href="#acquisition">Acquisition</a>
+        <a href="#marketing">Marketing intelligence</a>
+        <a href="#acquisition-channels">Channels</a>
+        <a href="#local-seo">Local SEO</a>
+        <a href="#activity">Activity</a>
+    </nav>
+
+    <section id="overview" class="wa-kpi-grid" aria-label="Website overview">
         <article class="wa-kpi-card">
             <div class="wa-kpi-symbol wa-symbol-blue">V</div>
-            <div><span>Unique visitors</span><strong>{{ visitors_period }}</strong><small class="{% if visitors_change > 0 %}wa-positive{% elif visitors_change < 0 %}wa-negative{% endif %}">{% if previous_period_visitors %}{% if visitors_change > 0 %}+{% endif %}{{ visitors_change }}% vs previous period{% else %}No prior-period baseline{% endif %}</small></div>
+            <div><span>Total visitors · all time</span><strong>{{ total_visitors }}</strong><small>Human visitors recorded</small></div>
         </article>
         <article class="wa-kpi-card">
-            <div class="wa-kpi-symbol wa-symbol-violet">S</div>
-            <div><span>Sessions</span><strong>{{ sessions_period }}</strong><small>{{ pages_per_session }} page views per session</small></div>
+            <div class="wa-kpi-symbol wa-symbol-blue">U</div>
+            <div><span>Unique visitors</span><strong>{{ visitors_period }}</strong><small class="{% if visitors_change > 0 %}wa-positive{% elif visitors_change < 0 %}wa-negative{% endif %}">{% if visitors_change or visitors_change == 0 %}{% if visitors_change > 0 %}+{% endif %}{{ visitors_change }}% vs previous period{% else %}No prior-period baseline{% endif %}</small></div>
         </article>
         <article class="wa-kpi-card">
-            <div class="wa-kpi-symbol wa-symbol-teal">P</div>
-            <div><span>Page views</span><strong>{{ page_views_period }}</strong><small>{{ total_page_views }} views recorded all time</small></div>
+            <div class="wa-kpi-symbol wa-symbol-amber">N</div>
+            <div><span>New visitors</span><strong>{{ new_visitors }}</strong><small>First observed human visit</small></div>
         </article>
         <article class="wa-kpi-card">
             <div class="wa-kpi-symbol wa-symbol-amber">R</div>
-            <div><span>Returning visitors</span><strong>{{ returning_visitors }}</strong><small>{{ new_visitors }} new visitors in this period</small></div>
+            <div><span>Returning visitors</span><strong>{{ returning_visitors }}</strong><small>Seen before this period</small></div>
+        </article>
+        <article class="wa-kpi-card">
+            <div class="wa-kpi-symbol wa-symbol-violet">S</div>
+            <div><span>Total sessions</span><strong>{{ sessions_period }}</strong><small class="{% if comparison_changes.sessions > 0 %}wa-positive{% elif comparison_changes.sessions < 0 %}wa-negative{% endif %}">{{ total_sessions }} human sessions all time · {% if comparison_changes.sessions != None %}{% if comparison_changes.sessions > 0 %}+{% endif %}{{ comparison_changes.sessions }}% vs previous{% else %}no prior baseline{% endif %}</small></div>
+        </article>
+        <article class="wa-kpi-card">
+            <div class="wa-kpi-symbol wa-symbol-teal">P</div>
+            <div><span>Total page views</span><strong>{{ page_views_period }}</strong><small class="{% if comparison_changes.page_views > 0 %}wa-positive{% elif comparison_changes.page_views < 0 %}wa-negative{% endif %}">{{ total_page_views }} human views all time · {% if comparison_changes.page_views != None %}{% if comparison_changes.page_views > 0 %}+{% endif %}{{ comparison_changes.page_views }}% vs previous{% else %}no prior baseline{% endif %}</small></div>
+        </article>
+        <article class="wa-kpi-card">
+            <div class="wa-kpi-symbol wa-symbol-blue">↗</div>
+            <div><span>Average pages / session</span><strong>{{ pages_per_session }}</strong><small>Period page views ÷ sessions</small></div>
+        </article>
+        <article class="wa-kpi-card">
+            <div class="wa-kpi-symbol wa-symbol-violet">◷</div>
+            <div><span>Average session duration</span><strong>{% if average_session_duration %}{{ average_session_duration }}{% else %}Not available{% endif %}</strong><small>No reliable elapsed-time signal is recorded</small></div>
+        </article>
+        <article class="wa-kpi-card">
+            <div class="wa-kpi-symbol wa-symbol-amber">B</div>
+            <div><span>Bounce rate</span><strong>{% if bounce_rate != None %}{{ bounce_rate }}%{% else %}—{% endif %}</strong><small>Sessions with exactly one page view ÷ sessions with a page view</small></div>
+        </article>
+        <article class="wa-kpi-card">
+            <div class="wa-kpi-symbol wa-symbol-teal">E</div>
+            <div><span>Total enquiries</span><strong>{{ total_enquiries }}</strong><small class="{% if comparison_changes.enquiries > 0 %}wa-positive{% elif comparison_changes.enquiries < 0 %}wa-negative{% endif %}">{{ quote_enquiries }} quote · {{ booking_enquiries }} booking · {% if comparison_changes.enquiries != None %}{% if comparison_changes.enquiries > 0 %}+{% endif %}{{ comparison_changes.enquiries }}% vs previous{% else %}no prior baseline{% endif %}</small></div>
+        </article>
+        <article class="wa-kpi-card">
+            <div class="wa-kpi-symbol wa-symbol-violet">✓</div>
+            <div><span>Confirmed bookings</span><strong>{{ total_conversions }}</strong><small class="{% if comparison_changes.conversions > 0 %}wa-positive{% elif comparison_changes.conversions < 0 %}wa-negative{% endif %}">Website bookings past pending/cancelled status · {% if comparison_changes.conversions != None %}{% if comparison_changes.conversions > 0 %}+{% endif %}{{ comparison_changes.conversions }}% vs previous{% else %}no prior baseline{% endif %}</small></div>
+        </article>
+        <article class="wa-kpi-card">
+            <div class="wa-kpi-symbol wa-symbol-teal">%</div>
+            <div><span>Website conversion rate</span><strong>{{ website_conversion_rate }}%</strong><small class="{% if comparison_changes.conversion_rate > 0 %}wa-positive{% elif comparison_changes.conversion_rate < 0 %}wa-negative{% endif %}">Confirmed bookings ÷ unique visitors · {% if comparison_changes.conversion_rate != None %}{% if comparison_changes.conversion_rate > 0 %}+{% endif %}{{ comparison_changes.conversion_rate }}% vs previous{% else %}no prior baseline{% endif %}</small></div>
         </article>
     </section>
 
-    <section class="wa-grid wa-primary-grid">
+    <section id="intelligence" class="wa-panel wa-intelligence-panel" aria-label="Automated website intelligence">
+        <header class="wa-panel-header">
+            <div><span class="wa-kicker">Evidence-backed intelligence</span><h2>Findings and recommended actions</h2><p>Current comparison: {{ period_label }} vs the previous equivalent period.</p></div>
+            <span class="wa-panel-badge">Staff review required</span>
+        </header>
+        <div class="wa-intelligence-note">Automated rules use stored aggregate analytics only. No customer form contents or personal records are sent to an AI service; no external AI is used. Recommendations never change pages, ads, or business records automatically.</div>
+        <div class="wa-intelligence-columns">
+            <section class="wa-intelligence-group">
+                <h3>Important findings</h3>
+                {% for insight in website_intelligence.findings|slice:":5" %}
+                    <article class="wa-intelligence-card wa-severity-{{ insight.severity }}">
+                        <div class="wa-intelligence-card-heading"><strong>{{ insight.title }}</strong><span>{{ insight.confidence }} confidence</span></div>
+                        <p>{{ insight.detection }}</p>
+                        <small><b>Metric:</b> {{ insight.metric }}</small>
+                        <small><b>Why it matters:</b> {{ insight.why_it_matters }}</small>
+                        <small><b>Recommended action:</b> {{ insight.recommendation }}</small>
+                        <small><b>Confidence basis:</b> {{ insight.confidence_basis }}</small>
+                        <small><b>Source:</b> {{ insight.source }}</small>
+                    </article>
+                {% empty %}<div class="wa-empty"><strong>No supported findings for this period</strong><span>Changes below sample thresholds are withheld.</span></div>{% endfor %}
+            </section>
+            <section class="wa-intelligence-group">
+                <h3>Opportunities and actions</h3>
+                {% for insight in website_intelligence.opportunities|slice:":5" %}
+                    <article class="wa-intelligence-card wa-severity-opportunity">
+                        <div class="wa-intelligence-card-heading"><strong>{{ insight.title }}</strong><span>{{ insight.confidence }} confidence</span></div>
+                        <p>{{ insight.detection }}</p>
+                        <small><b>Metric:</b> {{ insight.metric }}</small>
+                        <small><b>Why it matters:</b> {{ insight.why_it_matters }}</small>
+                        <small><b>Recommended action:</b> {{ insight.recommendation }}</small>
+                        <small><b>Confidence basis:</b> {{ insight.confidence_basis }}</small>
+                        <small><b>Source:</b> {{ insight.source }}</small>
+                    </article>
+                {% empty %}<div class="wa-empty"><strong>No supported opportunities found</strong><span>Action items require minimum traffic or event samples.</span></div>{% endfor %}
+            </section>
+            <section class="wa-intelligence-group">
+                <h3>Warnings and data limits</h3>
+                {% for insight in website_intelligence.warnings|slice:":5" %}
+                    <article class="wa-intelligence-card wa-severity-caution">
+                        <div class="wa-intelligence-card-heading"><strong>{{ insight.title }}</strong><span>{{ insight.confidence }} confidence</span></div>
+                        <p>{{ insight.detection }}</p>
+                        <small><b>Metric:</b> {{ insight.metric }}</small>
+                        <small><b>Why it matters:</b> {{ insight.why_it_matters }}</small>
+                        <small><b>Recommended action:</b> {{ insight.recommendation }}</small>
+                        <small><b>Confidence basis:</b> {{ insight.confidence_basis }}</small>
+                    </article>
+                {% empty %}<div class="wa-empty"><strong>No additional data-quality warnings</strong><span>Low-sample opportunities remain suppressed.</span></div>{% endfor %}
+            </section>
+        </div>
+        <details class="wa-historical-reports">
+            <summary>Historical weekly and monthly reports · {{ historical_intelligence_reports|length }} stored</summary>
+            {% for report in historical_intelligence_reports %}
+                <article class="wa-historical-report">
+                    <header><strong>{{ report.get_period_type_display }} report · {{ report.period_start|date:"j M Y" }} – {{ report.period_end|date:"j M Y" }}</strong><small>Generated {{ report.generated_at|timezone:"Australia/Adelaide"|date:"j M Y, H:i" }} Adelaide time</small></header>
+                    <p>{{ report.summary.executive_summary }}</p>
+                    <div class="wa-historical-report-stats"><span>{{ report.summary.traffic_performance.visitors }} visitors</span><span>{{ report.summary.traffic_performance.sessions }} sessions</span><span>{{ report.summary.traffic_performance.page_views }} page views</span><span>{{ report.summary.lead_conversions.enquiries }} enquiries</span></div>
+                    <details><summary>View changes and recommended actions</summary>
+                        {% for action in report.summary.recommended_actions|slice:":5" %}
+                            <article class="wa-intelligence-card">
+                                <div class="wa-intelligence-card-heading"><strong>{{ action.title }}</strong><span>{{ action.confidence }} confidence</span></div>
+                                <p>{{ action.detection }}</p>
+                                <small><b>Metric:</b> {{ action.metric }}</small>
+                                <small><b>Why it matters:</b> {{ action.why_it_matters }}</small>
+                                <small><b>Recommended action:</b> {{ action.recommendation }}</small>
+                                <small><b>Confidence basis:</b> {{ action.confidence_basis }}</small>
+                            </article>
+                        {% empty %}<p>No recommendations met sample thresholds.</p>{% endfor %}
+                    </details>
+                </article>
+            {% empty %}<div class="wa-empty"><strong>No historical intelligence reports yet</strong><span>Generate completed weekly and monthly reports with the scheduled management command.</span></div>{% endfor %}
+        </details>
+    </section>
+
+    <section id="traffic" class="wa-grid wa-primary-grid">
         <article class="wa-panel wa-trend-panel">
             <header class="wa-panel-header">
                 <div><span class="wa-kicker">Traffic trend</span><h2>Daily page views</h2><p>Recorded public-site page views during {{ period_label|lower }}.</p></div>
@@ -66,32 +204,265 @@
             </div>
         </article>
         <article class="wa-panel wa-funnel-panel">
-            <header class="wa-panel-header"><div><span class="wa-kicker">Lead funnel</span><h2>Intent to action</h2><p>Tracked quote and booking events.</p></div></header>
+            <header class="wa-panel-header"><div><span class="wa-kicker">Lead funnel</span><h2>Intent to action</h2><p>Unique sessions for tracked steps; confirmed bookings use business records.</p></div></header>
             <div class="wa-funnel">
-                <div class="wa-funnel-row"><span class="wa-funnel-dot wa-dot-blue"></span><div><strong>Quote started</strong><small>{{ quote_starts }} events</small></div><b>{{ quote_starts }}</b></div>
-                <div class="wa-funnel-connector"><i style="width:{{ quote_conversion_rate }}%"></i></div>
-                <div class="wa-funnel-row"><span class="wa-funnel-dot wa-dot-teal"></span><div><strong>Quote submitted</strong><small>{{ visitors_with_quote_submission }} unique visitors · {{ quote_conversion_rate }}% start-to-submit</small></div><b>{{ quote_submissions }}</b></div>
-                <div class="wa-funnel-row wa-funnel-booking"><span class="wa-funnel-dot wa-dot-violet"></span><div><strong>Booking completed</strong><small>{{ visitors_with_booking_completion }} unique visitors · {{ booking_conversion_rate }}% start-to-complete</small></div><b>{{ booking_completions }}</b></div>
+                {% for stage in funnel %}
+                    <div class="wa-funnel-row"><span class="wa-funnel-dot {% cycle 'wa-dot-blue' 'wa-dot-teal' 'wa-dot-blue' 'wa-dot-teal' 'wa-dot-violet' %}"></span><div><strong>{{ stage.label }}</strong><small>{% if forloop.first %}Starting stage{% elif stage.rate != None %}{{ stage.rate }}% from previous stage{% else %}No preceding-stage traffic{% endif %}</small></div><b>{{ stage.count }}</b></div>
+                {% endfor %}
             </div>
-            <div class="wa-funnel-footer"><span>Booking starts</span><strong>{{ booking_starts }}</strong></div>
+            <div class="wa-funnel-footer"><span>Enquiries are not confirmed customers</span><strong>{{ total_enquiries }}</strong></div>
             <a class="wa-text-link" href="{% url 'quote_conversion_analytics' %}">Open quote conversion analytics <span aria-hidden="true">→</span></a>
         </article>
     </section>
 
-    <section class="wa-kpi-grid wa-conversion-grid" aria-label="Contact and conversion activity">
-        <article class="wa-conversion-card"><span class="wa-conversion-icon">☎</span><div><span>Phone clicks</span><strong>{{ phone_clicks }}</strong><small>{{ phone_clicks_today }} today</small></div></article>
-        <article class="wa-conversion-card"><span class="wa-conversion-icon">✉</span><div><span>Email clicks</span><strong>{{ email_clicks }}</strong><small>{{ email_clicks_today }} today</small></div></article>
-        <article class="wa-conversion-card"><span class="wa-conversion-icon">↗</span><div><span>Quote submissions</span><strong>{{ quote_submissions }}</strong><small>{{ quote_visitor_rate }}% of visitors submitted a quote</small></div></article>
-        <article class="wa-conversion-card"><span class="wa-conversion-icon">✓</span><div><span>Booking completions</span><strong>{{ booking_completions }}</strong><small>{{ booking_visitor_rate }}% of visitors completed booking</small></div></article>
+    <section class="wa-grid wa-content-grid wa-advanced-charts" aria-label="Website KPI charts">
+        <article class="wa-panel">
+            <header class="wa-panel-header"><div><span class="wa-kicker">Traffic trend</span><h2>Visitors and sessions</h2><p>Daily unique visitors and session starts.</p></div></header>
+            <div class="wa-chart-bars wa-multi-chart" role="img" aria-label="Daily visitors and sessions trend">
+                {% for day in visitors_sessions_trend %}<div class="wa-chart-column" title="{{ day.date }}: {{ day.visitors }} visitors, {{ day.sessions }} sessions"><div class="wa-chart-track wa-multi-track"><i class="wa-bar-blue" style="height:{{ day.visitors_height }}%"></i><b class="wa-bar-teal" style="height:{{ day.sessions_height }}%"></b></div>{% if period_days <= 7 %}<small>{{ day.visitors }} / {{ day.sessions }}</small>{% endif %}<span>{{ day.date }}</span></div>{% endfor %}
+            </div>
+            <div class="wa-chart-legend"><span><i class="wa-bar-blue"></i>Visitors</span><span><i class="wa-bar-teal"></i>Sessions</span></div>
+        </article>
+        <article class="wa-panel">
+            <header class="wa-panel-header"><div><span class="wa-kicker">Lead trend</span><h2>Quote and booking enquiries</h2><p>Website business records created per Adelaide day.</p></div></header>
+            <div class="wa-chart-bars wa-multi-chart" role="img" aria-label="Daily quote and booking enquiry trend">
+                {% for day in enquiries_trend %}<div class="wa-chart-column" title="{{ day.date }}: {{ day.quote_enquiries }} quote and {{ day.booking_enquiries }} booking enquiries"><div class="wa-chart-track wa-multi-track"><i class="wa-bar-blue" style="height:{{ day.quote_enquiries_height }}%"></i><b class="wa-bar-teal" style="height:{{ day.booking_enquiries_height }}%"></b></div>{% if period_days <= 7 %}<small>{{ day.total }}</small>{% endif %}<span>{{ day.date }}</span></div>{% endfor %}
+            </div>
+            <div class="wa-chart-legend"><span><i class="wa-bar-blue"></i>Quote enquiries</span><span><i class="wa-bar-teal"></i>Booking enquiries</span></div>
+        </article>
+        <article class="wa-panel">
+            <header class="wa-panel-header"><div><span class="wa-kicker">Contact activity</span><h2>Phone and email clicks</h2><p>Link clicks only; message contents are never collected.</p></div></header>
+            <div class="wa-chart-bars wa-multi-chart" role="img" aria-label="Daily phone and email click trend">
+                {% for day in contact_trend %}<div class="wa-chart-column" title="{{ day.date }}: {{ day.phone_clicks }} phone, {{ day.email_clicks }} email clicks"><div class="wa-chart-track wa-multi-track"><i class="wa-bar-blue" style="height:{{ day.phone_clicks_height }}%"></i><b class="wa-bar-teal" style="height:{{ day.email_clicks_height }}%"></b></div>{% if period_days <= 7 %}<small>{{ day.phone_clicks }} / {{ day.email_clicks }}</small>{% endif %}<span>{{ day.date }}</span></div>{% endfor %}
+            </div>
+            <div class="wa-chart-legend"><span><i class="wa-bar-blue"></i>Phone</span><span><i class="wa-bar-teal"></i>Email</span></div>
+        </article>
+        <article class="wa-panel">
+            <header class="wa-panel-header"><div><span class="wa-kicker">Conversion trend</span><h2>Quote enquiries and confirmed bookings</h2><p>Enquiries are separate from confirmed booking records.</p></div></header>
+            <div class="wa-chart-bars wa-multi-chart" role="img" aria-label="Daily quote enquiry and confirmed booking trend">
+                {% for day in conversions_trend %}<div class="wa-chart-column" title="{{ day.date }}: {{ day.quote_enquiries }} quote enquiries, {{ day.confirmed_bookings }} confirmed bookings"><div class="wa-chart-track wa-multi-track"><i class="wa-bar-blue" style="height:{{ day.quote_enquiries_height }}%"></i><b class="wa-bar-violet" style="height:{{ day.confirmed_bookings_height }}%"></b></div>{% if period_days <= 7 %}<small>{{ day.quote_enquiries }} / {{ day.confirmed_bookings }}</small>{% endif %}<span>{{ day.date }}</span></div>{% endfor %}
+            </div>
+            <div class="wa-chart-legend"><span><i class="wa-bar-blue"></i>Quote enquiries</span><span><i class="wa-bar-violet"></i>Confirmed bookings</span></div>
+        </article>
+        <article class="wa-panel">
+            <header class="wa-panel-header"><div><span class="wa-kicker">Paid revenue</span><h2>Revenue over time</h2><p>Paid invoices linked to website-origin booking workflows.</p></div><span class="wa-panel-badge">${{ confirmed_revenue|floatformat:2 }}</span></header>
+            {% if confirmed_revenue %}
+                <div class="wa-chart-bars wa-multi-chart" role="img" aria-label="Daily paid website booking revenue">
+                    {% for day in revenue_trend %}<div class="wa-chart-column" title="{{ day.date }}: ${{ day.revenue|floatformat:2 }}"><div class="wa-chart-track"><i class="wa-bar-teal" style="height:{{ day.revenue_height }}%"></i></div><small>${{ day.revenue|floatformat:0 }}</small><span>{{ day.date }}</span></div>{% endfor %}
+                </div>
+            {% else %}<div class="wa-empty"><strong>No paid website booking revenue in this period</strong><span>Revenue is based on paid invoice records and their paid-at timestamps.</span></div>{% endif %}
+        </article>
+        <article class="wa-panel wa-value-panel">
+            <header class="wa-panel-header"><div><span class="wa-kicker">Lead value</span><h2>Verified business totals</h2><p>Business records are shown only in this staff-restricted dashboard.</p></div></header>
+            <div class="wa-value-list">
+                <div><span>Quoted value on website booking leads</span><strong>${{ quoted_value|floatformat:2 }}</strong></div>
+                <div><span>Average value per valued booking lead</span><strong>{% if average_lead_value != None %}${{ average_lead_value|floatformat:2 }}{% else %}Not available{% endif %}</strong></div>
+                <div><span>Confirmed paid invoice revenue</span><strong>${{ confirmed_revenue|floatformat:2 }}</strong></div>
+            </div>
+            <div class="wa-source-footnote">Revenue by acquisition channel is unavailable: business records have no verified link to analytics sessions or UTM attribution.</div>
+        </article>
     </section>
 
-    <section class="wa-grid wa-content-grid">
+    <section class="wa-kpi-grid wa-conversion-grid" aria-label="Contact and conversion activity">
+        <article class="wa-conversion-card"><span class="wa-conversion-icon">☎</span><div><span>Phone clicks</span><strong>{{ phone_clicks }}</strong><small>In selected period</small></div></article>
+        <article class="wa-conversion-card"><span class="wa-conversion-icon">✉</span><div><span>Email clicks</span><strong>{{ email_clicks }}</strong><small>In selected period</small></div></article>
+        <article class="wa-conversion-card"><span class="wa-conversion-icon">↗</span><div><span>Quote enquiries</span><strong>{{ quote_enquiries }}</strong><small>Website quote request records</small></div></article>
+        <article class="wa-conversion-card"><span class="wa-conversion-icon">✓</span><div><span>Booking enquiries</span><strong>{{ booking_enquiries }}</strong><small>Public workflow booking records</small></div></article>
+        <article class="wa-conversion-card"><span class="wa-conversion-icon">Q</span><div><span>Quote form submissions</span><strong>{{ quote_submissions }}</strong><small>{{ quote_starts }} starts · {{ quote_conversion_rate }}% start-to-submit</small></div></article>
+        <article class="wa-conversion-card"><span class="wa-conversion-icon">B</span><div><span>Booking request completions</span><strong>{{ booking_completions }}</strong><small>{{ booking_starts }} starts · {{ booking_conversion_rate }}% completion; not confirmed customers</small></div></article>
+    </section>
+
+    <div id="marketing" class="wa-marketing-heading">
+        <span class="wa-kicker">Marketing intelligence</span>
+        <h2>Acquisition and campaign performance</h2>
+        <p>Website attribution uses recorded human sessions. Google reports are optional and remain provider-reported.</p>
+    </div>
+    <section class="wa-grid wa-content-grid wa-marketing-grid" aria-label="Marketing intelligence reports">
+        <section id="acquisition-channels" class="wa-panel wa-marketing-panel wa-marketing-channel-panel">
+            <header class="wa-panel-header"><div><span class="wa-kicker">Traffic acquisition</span><h2>Channel performance</h2><p>Classified only from recorded UTMs and external referrers in {{ period_label|lower }}.</p></div></header>
+            <div class="wa-marketing-table-wrap"><table><thead><tr><th>Channel</th><th>Visitors</th><th>Sessions</th><th>Enquiries</th><th>Lead converters</th><th>Conversion rate</th></tr></thead><tbody>{% for source in acquisition_sources %}<tr><td>{{ source.source }}</td><td>{{ source.visitors }}</td><td>{{ source.sessions }}</td><td>{{ source.enquiries }}</td><td>{{ source.conversions }}</td><td>{{ source.conversion_rate }}%</td></tr>{% empty %}<tr><td colspan="6">No classified traffic recorded for this period.</td></tr>{% endfor %}</tbody></table></div>
+            <div class="wa-source-footnote">Lead converters are unique visitors who submitted a successful quote or booking form; they are not confirmed customers. Unattributed sessions are classified as direct only when no external source is recorded.</div>
+        </section>
+
+        <section id="organic-search" class="wa-panel wa-marketing-panel">
+            <header class="wa-panel-header"><div><span class="wa-kicker">Organic search</span><h2>Search traffic and Search Console</h2><p>Website sessions are classified from recorded referrers and UTM tags; Google metrics come directly from Search Console.</p></div></header>
+            <div class="wa-marketing-body">
+                {% for source in acquisition_sources %}{% if source.source == "Organic search" %}<div class="wa-marketing-stat"><span>Organic sessions</span><strong>{{ source.sessions }}</strong><small>{{ source.visitors }} visitors · {{ source.enquiries }} enquiries</small></div>{% endif %}{% endfor %}
+                <div class="wa-integration-status"><div><strong>Google Search Console · {{ search_console_report.status|cut:"_"|title }}</strong><span>{{ search_console_report.message }}</span></div>
+                    {% if search_console_report.status == "not_configured" %}<span class="wa-status-note">Configure the optional server-side Google credentials to connect.</span>{% else %}<a class="wa-marketing-connect" href="{% url 'analytics:google_marketing_connect' 'search_console' %}">{% if search_console_report.status == "connected" %}Reconnect{% else %}Connect Search Console{% endif %}</a>{% endif %}
+                </div>
+                {% if search_console_report.status == "connected" %}
+                    <div class="wa-marketing-metrics">
+                        <div><span>Search clicks</span><strong>{{ search_console_report.clicks }}</strong></div>
+                        <div><span>Impressions</span><strong>{{ search_console_report.impressions }}</strong></div>
+                        <div><span>Average CTR</span><strong>{{ search_console_report.ctr_percent }}%</strong></div>
+                        <div><span>Average position</span><strong>{{ search_console_report.average_position }}</strong></div>
+                    </div>
+                    <div class="wa-marketing-tables">
+                        <div><h3>Search queries</h3><table><thead><tr><th>Query</th><th>Clicks</th><th>Impressions</th><th>Position</th></tr></thead><tbody>{% for row in search_console_report.queries %}<tr><td>{{ row.query }}</td><td>{{ row.clicks }}</td><td>{{ row.impressions }}</td><td>{{ row.position|floatformat:1 }}</td></tr>{% empty %}<tr><td colspan="4">No query rows returned for this period.</td></tr>{% endfor %}</tbody></table></div>
+                        <div><h3>Landing pages</h3><table><thead><tr><th>Page</th><th>Clicks</th><th>Impressions</th><th>Position</th></tr></thead><tbody>{% for row in search_console_report.landing_pages %}<tr><td class="wa-marketing-truncate">{{ row.page }}</td><td>{{ row.clicks }}</td><td>{{ row.impressions }}</td><td>{{ row.position|floatformat:1 }}</td></tr>{% empty %}<tr><td colspan="4">No landing-page rows returned for this period.</td></tr>{% endfor %}</tbody></table></div>
+                    </div>
+                    <div class="wa-marketing-tables">
+                        <div><h3>Devices</h3><table><thead><tr><th>Device</th><th>Clicks</th><th>Impressions</th><th>CTR</th></tr></thead><tbody>{% for row in search_console_report.devices %}<tr><td>{{ row.device }}</td><td>{{ row.clicks }}</td><td>{{ row.impressions }}</td><td>{{ row.ctr|floatformat:3 }}</td></tr>{% empty %}<tr><td colspan="4">No device rows returned.</td></tr>{% endfor %}</tbody></table></div>
+                        <div><h3>Countries</h3><table><thead><tr><th>Country code</th><th>Clicks</th><th>Impressions</th><th>CTR</th></tr></thead><tbody>{% for row in search_console_report.countries %}<tr><td>{{ row.country }}</td><td>{{ row.clicks }}</td><td>{{ row.impressions }}</td><td>{{ row.ctr|floatformat:3 }}</td></tr>{% empty %}<tr><td colspan="4">No country rows returned.</td></tr>{% endfor %}</tbody></table></div>
+                    </div>
+                {% else %}<div class="wa-empty"><strong>Search Console data unavailable</strong><span>{{ search_console_report.message }}</span></div>{% endif %}
+            </div>
+            <div class="wa-source-footnote">Search Console reporting range: {{ search_console_report.date_range.start|default:period_start|date:"j M Y" }} – {{ search_console_report.date_range.end|default:period_end|date:"j M Y" }}. Google may omit recent dates.</div>
+        </section>
+
+        <section id="paid-advertising" class="wa-panel wa-marketing-panel">
+            <header class="wa-panel-header"><div><span class="wa-kicker">Paid advertising</span><h2>Google Ads performance</h2><p>Campaign delivery and conversion values are reported by Google Ads, not confirmed business revenue.</p></div></header>
+            <div class="wa-marketing-body">
+                <div class="wa-integration-status"><div><strong>Google Ads · {{ google_ads_report.status|cut:"_"|title }}</strong><span>{{ google_ads_report.message }}</span></div>
+                    {% if google_ads_report.status == "not_configured" %}<span class="wa-status-note">Configure optional server-side Ads credentials to connect.</span>{% else %}<a class="wa-marketing-connect" href="{% url 'analytics:google_marketing_connect' 'google_ads' %}">{% if google_ads_report.status == "connected" %}Reconnect{% else %}Connect Google Ads{% endif %}</a>{% endif %}
+                </div>
+                {% if google_ads_report.status == "connected" %}
+                    <div class="wa-marketing-metrics">
+                        <div><span>Impressions</span><strong>{{ google_ads_report.metrics.impressions }}</strong></div>
+                        <div><span>Clicks</span><strong>{{ google_ads_report.metrics.clicks }}</strong></div>
+                        <div><span>Spend{% if google_ads_report.currency_code %} · {{ google_ads_report.currency_code }}{% endif %}</span><strong>{{ google_ads_report.metrics.cost|floatformat:2 }}</strong></div>
+                        <div><span>Platform conversions</span><strong>{{ google_ads_report.metrics.conversions|floatformat:2 }}</strong></div>
+                    </div>
+                    <div class="wa-marketing-metrics wa-marketing-metrics-secondary">
+                        <div><span>CPC</span><strong>{% if google_ads_report.metrics.cpc != None %}{{ google_ads_report.metrics.cpc|floatformat:2 }}{% else %}—{% endif %}</strong></div>
+                        <div><span>Cost / platform conversion</span><strong>{% if google_ads_report.metrics.cost_per_conversion != None %}{{ google_ads_report.metrics.cost_per_conversion|floatformat:2 }}{% else %}—{% endif %}</strong></div>
+                        <div><span>Ad conversion rate</span><strong>{% if google_ads_report.metrics.conversion_rate_percent != None %}{{ google_ads_report.metrics.conversion_rate_percent|floatformat:2 }}%{% else %}—{% endif %}</strong></div>
+                        <div><span>Platform ROAS</span><strong>{% if google_ads_report.metrics.roas != None %}{{ google_ads_report.metrics.roas|floatformat:2 }}×{% else %}—{% endif %}</strong></div>
+                    </div>
+                    <h3 class="wa-marketing-subheading">Spend over time · latest 90 reporting days</h3>
+                    {% if google_ads_report.daily_trend %}
+                        <div class="wa-chart-bars wa-marketing-chart" role="img" aria-label="Daily Google Ads spend over the latest reporting days">{% for day in google_ads_report.daily_trend %}<div class="wa-chart-column" title="{{ day.date }}: {{ day.cost|floatformat:2 }} {{ day.currency_code }}"><div class="wa-chart-track"><i class="wa-bar-teal" style="height:{{ day.cost_height }}%"></i></div><small>{{ day.cost|floatformat:0 }}</small><span>{{ day.date|slice:"5:" }}</span></div>{% endfor %}</div>
+                    {% else %}<div class="wa-empty"><strong>No campaign delivery in this period</strong><span>Google Ads returned no daily campaign rows.</span></div>{% endif %}
+                    <h3 class="wa-marketing-subheading">Campaigns</h3>
+                    <div class="wa-marketing-table-wrap"><table><thead><tr><th>Campaign</th><th>Impressions</th><th>Clicks</th><th>Spend</th><th>CPC</th><th>Conversions</th><th>Conversion value</th></tr></thead><tbody>{% for campaign in google_ads_report.campaigns %}<tr><td>{{ campaign.campaign_name }}</td><td>{{ campaign.impressions }}</td><td>{{ campaign.clicks }}</td><td>{{ campaign.cost|floatformat:2 }}</td><td>{% if campaign.cpc != None %}{{ campaign.cpc|floatformat:2 }}{% else %}—{% endif %}</td><td>{{ campaign.conversions|floatformat:2 }}</td><td>{{ campaign.conversion_value|floatformat:2 }}</td></tr>{% empty %}<tr><td colspan="7">No campaign rows returned for this period.</td></tr>{% endfor %}</tbody></table></div>
+                    {% if google_ads_report.daily_trend %}
+                        <h3 class="wa-marketing-subheading">Daily campaign performance · latest 90 reporting days</h3>
+                        <div class="wa-marketing-table-wrap"><table><thead><tr><th>Date</th><th>Impressions</th><th>Clicks</th><th>Spend</th><th>Conversions</th><th>Conversion value</th></tr></thead><tbody>{% for day in google_ads_report.daily_trend %}<tr><td>{{ day.date }}</td><td>{{ day.impressions }}</td><td>{{ day.clicks }}</td><td>{{ day.cost|floatformat:2 }} {{ day.currency_code }}</td><td>{{ day.conversions|floatformat:2 }}</td><td>{{ day.conversion_value|floatformat:2 }} {{ day.currency_code }}</td></tr>{% endfor %}</tbody></table></div>
+                    {% endif %}
+                {% else %}<div class="wa-empty"><strong>Google Ads data unavailable</strong><span>{{ google_ads_report.message }}</span></div>{% endif %}
+            </div>
+            <div class="wa-source-footnote">Google Ads conversion count/value are platform-reported, not verified YDCCS enquiries or revenue. Reporting range: {{ google_ads_report.date_range.start|default:period_start|date:"j M Y" }} – {{ google_ads_report.date_range.end|default:period_end|date:"j M Y" }}.</div>
+        </section>
+
+        <section id="referral-marketing" class="wa-panel wa-marketing-panel">
+            <header class="wa-panel-header"><div><span class="wa-kicker">Referral marketing</span><h2>Partner and website referrals</h2><p>External referring sessions recorded on the website; self-referrals are excluded.</p></div></header>
+            <div class="wa-marketing-body"><div class="wa-marketing-stat"><span>Referral sessions</span>{% for source in acquisition_sources %}{% if source.source == "Referral traffic" %}<strong>{{ source.sessions }}</strong><small>{{ source.visitors }} visitors · {{ source.enquiries }} enquiries · {{ source.conversion_rate }}% visitor conversion rate</small>{% endif %}{% endfor %}</div><div class="wa-source-footnote">Referral domains are not joined to private customer records.</div></div>
+        </section>
+
+        <section id="social-media" class="wa-panel wa-marketing-panel">
+            <header class="wa-panel-header"><div><span class="wa-kicker">Social media</span><h2>Social traffic</h2><p>Sessions attributed from UTM social values or known social referrers.</p></div></header>
+            <div class="wa-marketing-body"><div class="wa-marketing-stat"><span>Social sessions</span>{% for source in acquisition_sources %}{% if source.source == "Social media" %}<strong>{{ source.sessions }}</strong><small>{{ source.visitors }} visitors · {{ source.enquiries }} enquiries · {{ source.conversion_rate }}% visitor conversion rate</small>{% endif %}{% endfor %}</div><div class="wa-source-footnote">Social attribution is based only on observed referrer and UTM data.</div></div>
+        </section>
+
+        <section id="campaign-performance" class="wa-panel wa-marketing-panel">
+            <header class="wa-panel-header"><div><span class="wa-kicker">Campaign performance</span><h2>UTM source, medium and campaign</h2><p>Campaign sessions and successful quote/booking form submissions during {{ period_label|lower }}.</p></div></header>
+            <div class="wa-marketing-table-wrap"><table><thead><tr><th>Source</th><th>Medium</th><th>Campaign</th><th>Visitors</th><th>Sessions</th><th>Enquiries</th><th>Conversions</th><th>Conversion rate</th></tr></thead><tbody>{% for campaign in utm_campaigns %}<tr><td>{{ campaign.utm_source }}</td><td>{{ campaign.utm_medium }}</td><td>{{ campaign.utm_campaign }}</td><td>{{ campaign.visitors }}</td><td>{{ campaign.sessions }}</td><td>{{ campaign.enquiries }}</td><td>{{ campaign.conversions }}</td><td>{{ campaign.conversion_rate }}%</td></tr>{% empty %}<tr><td colspan="8">No valid UTM campaign data was recorded for this period.</td></tr>{% endfor %}</tbody></table></div>
+            <div class="wa-source-footnote">An enquiry is a successful form submission, not a confirmed booking. Missing UTM dimensions appear as “Not set”; invalid or placeholder values are excluded.</div>
+        </section>
+
+        <section id="marketing-roi" class="wa-panel wa-marketing-panel">
+            <header class="wa-panel-header"><div><span class="wa-kicker">Marketing ROI</span><h2>Actual and platform-reported metrics</h2><p>Advertising results are not joined to YDCCS booking or invoice records.</p></div></header>
+            <div class="wa-marketing-body">
+                <div class="wa-marketing-metrics">
+                    <div><span>Actual cost per enquiry</span><strong>Unavailable</strong></div>
+                    <div><span>Cost per confirmed booking</span><strong>Unavailable</strong></div>
+                    <div><span>Verified business ROAS</span><strong>Unavailable</strong></div>
+                    <div><span>Google Ads platform ROAS</span><strong>{% if marketing_roi.platform_roas != None %}{{ marketing_roi.platform_roas|floatformat:2 }}×{% else %}Unavailable{% endif %}</strong></div>
+                </div>
+                <div class="wa-source-footnote">Actual cost per enquiry, confirmed booking and business ROAS require a verified relationship between ad clicks, analytics sessions and business records; that relationship is not currently recorded. No estimated values are shown.</div>
+            </div>
+        </section>
+    </section>
+
+    <div id="local-seo" class="wa-marketing-heading">
+        <span class="wa-kicker">Local SEO · Adelaide suburbs</span>
+        <h2>Service and location page intelligence</h2>
+        <p>Only known service and suburb URLs with recorded analytics events are included. Reporting window: {{ period_label|lower }}.</p>
+    </div>
+    <section class="wa-grid wa-content-grid wa-local-seo-grid" aria-label="Local SEO and suburb intelligence">
+        <article class="wa-panel wa-local-wide">
+            <header class="wa-panel-header">
+                <div><span class="wa-kicker">Suburb comparison</span><h2>Traffic and lead performance by suburb</h2><p>High traffic starts at {{ local_seo_report.high_traffic_threshold_sessions }} sessions; conversion comparisons require {{ local_seo_report.comparison_threshold_sessions }} sessions.</p></div>
+                <div class="wa-export-actions">
+                    <a href="{% url 'analytics:local_seo_export' %}?report=suburbs&amp;period={{ selected_period }}&amp;start_date={{ start_date|date:'Y-m-d' }}&amp;end_date={{ end_date|date:'Y-m-d' }}">Export suburbs CSV</a>
+                    <a href="{% url 'analytics:local_seo_export' %}?report=services&amp;period={{ selected_period }}&amp;start_date={{ start_date|date:'Y-m-d' }}&amp;end_date={{ end_date|date:'Y-m-d' }}">Export services CSV</a>
+                    <a href="{% url 'analytics:local_seo_export' %}?report=pages&amp;period={{ selected_period }}&amp;start_date={{ start_date|date:'Y-m-d' }}&amp;end_date={{ end_date|date:'Y-m-d' }}">Export pages CSV</a>
+                </div>
+            </header>
+            <div class="wa-marketing-table-wrap">
+                <table><thead><tr><th>Suburb</th><th>Page views</th><th>Unique visitors</th><th>Sessions</th><th>Enquiries</th><th>Quote starts</th><th>Quote submissions</th><th>Booking request completions</th><th>Conversion rate</th><th>Signals</th></tr></thead><tbody>
+                    {% for row in local_seo_report.suburbs %}
+                        <tr><td>{{ row.suburb }}</td><td>{{ row.page_views }}</td><td>{{ row.visitors }}</td><td>{{ row.sessions }}</td><td>{{ row.enquiries }}</td><td>{{ row.quote_starts }}</td><td>{{ row.quote_submissions }}</td><td>{{ row.booking_conversions }}</td><td>{% if row.conversion_rate != None %}{{ row.conversion_rate }}%{% else %}—{% endif %}</td><td>{% if row.high_traffic %}High traffic {% endif %}{% if row.high_converting %}Converting {% endif %}{% if row.insufficient_data %}Insufficient data{% endif %}{% if row.declining_pages %} · {{ row.declining_pages }} declining page(s){% endif %}</td></tr>
+                    {% empty %}<tr><td colspan="10">No classified service or location page events were recorded during this period.</td></tr>{% endfor %}
+                </tbody></table>
+            </div>
+            <div class="wa-source-footnote">Unique visitors are browser visitor identities recorded on classified pages. Booking request completions are website form events, not verified or confirmed bookings. Suburb reflects the requested page URL, never an IP-derived visitor location.</div>
+        </article>
+
+        <article class="wa-panel wa-local-wide">
+            <header class="wa-panel-header"><div><span class="wa-kicker">Service performance</span><h2>Existing service categories</h2><p>Categories are derived from existing service definitions and active service records.</p></div></header>
+            <div class="wa-marketing-table-wrap">
+                <table><thead><tr><th>Service type</th><th>Pages</th><th>Page views</th><th>Unique visitors</th><th>Sessions</th><th>Enquiries</th><th>Quote starts</th><th>Quote submissions</th><th>Booking request completions</th><th>Conversion rate</th></tr></thead><tbody>
+                    {% for row in local_seo_report.services %}<tr><td>{{ row.service_type }}</td><td>{{ row.pages }}</td><td>{{ row.page_views }}</td><td>{{ row.visitors }}</td><td>{{ row.sessions }}</td><td>{{ row.enquiries }}</td><td>{{ row.quote_starts }}</td><td>{{ row.quote_submissions }}</td><td>{{ row.booking_conversions }}</td><td>{% if row.conversion_rate != None %}{{ row.conversion_rate }}%{% else %}—{% endif %}</td></tr>
+                    {% empty %}<tr><td colspan="10">No classified service page data for this period.</td></tr>{% endfor %}
+                </tbody></table>
+            </div>
+        </article>
+
+        <article class="wa-panel">
+            <header class="wa-panel-header"><div><span class="wa-kicker">Page opportunities</span><h2>Evidence-based next steps</h2><p>Recommendations use measured sessions, starts, submissions and page-view changes only.</p></div></header>
+            <div class="wa-marketing-table-wrap">
+                <table><thead><tr><th>Page</th><th>Suburb / service</th><th>Evidence</th><th>Opportunity</th></tr></thead><tbody>
+                    {% for row in local_seo_report.opportunities %}<tr><td><a href="{{ row.path }}">{{ row.path }}</a></td><td>{{ row.suburb }} · {{ row.service }}</td><td>{{ row.evidence }}</td><td>{{ row.recommendation }}</td></tr>
+                    {% empty %}<tr><td colspan="4">No measured page opportunities at current evidence thresholds.</td></tr>{% endfor %}
+                </tbody></table>
+            </div>
+            <div class="wa-source-footnote">Pages below {{ local_seo_report.comparison_threshold_sessions }} sessions are marked insufficient and are not given performance recommendations. Declining pages require at least {{ local_seo_report.high_traffic_threshold_sessions }} prior-period views and a 20% or greater drop.</div>
+        </article>
+
+        <article class="wa-panel">
+            <header class="wa-panel-header"><div><span class="wa-kicker">Search Console · provider reported</span><h2>Local landing-page search performance</h2><p>Google Search Console data is separate from website analytics tracking.</p></div><span class="wa-panel-badge">{{ local_seo_report.search_console_status|cut:"_"|title }}</span></header>
+            {% if search_console_report.status == "connected" %}
+                <div class="wa-marketing-table-wrap">
+                    <table><thead><tr><th>Landing page</th><th>Search clicks</th><th>Impressions</th><th>CTR</th><th>Average position</th></tr></thead><tbody>
+                        {% for row in local_seo_report.search_console_pages %}<tr><td>{{ row.path }}</td><td>{{ row.search_clicks }}</td><td>{{ row.search_impressions }}</td><td>{{ row.search_ctr_percent }}%</td><td>{{ row.search_average_position }}</td></tr>
+                        {% empty %}<tr><td colspan="5">No Search Console landing pages matched known service or suburb URLs.</td></tr>{% endfor %}
+                    </tbody></table>
+                </div>
+                <div class="wa-marketing-table-wrap">
+                    <table><thead><tr><th>Search query</th><th>Clicks</th><th>Impressions</th><th>CTR</th><th>Average position</th></tr></thead><tbody>
+                        {% for row in search_console_report.queries %}<tr><td>{{ row.query }}</td><td>{{ row.clicks }}</td><td>{{ row.impressions }}</td><td>{{ row.ctr|floatformat:3 }}</td><td>{{ row.position|floatformat:2 }}</td></tr>
+                        {% empty %}<tr><td colspan="5">No query rows returned for this reporting period.</td></tr>{% endfor %}
+                    </tbody></table>
+                </div>
+                <div class="wa-source-footnote">Search queries are period-level Search Console rows and are not assigned to a specific suburb or landing page because the report does not include query-to-page joined dimensions.</div>
+            {% else %}<div class="wa-empty"><strong>Search Console data unavailable</strong><span>{{ search_console_report.message }}</span></div>{% endif %}
+        </article>
+
+        <article class="wa-panel wa-local-wide">
+            <header class="wa-panel-header"><div><span class="wa-kicker">Classified page detail</span><h2>Service and suburb landing pages</h2><p>Comparisons use the previous equivalent Adelaide-local date range.</p></div></header>
+            <div class="wa-marketing-table-wrap">
+                <table><thead><tr><th>Page</th><th>Suburb</th><th>Service type</th><th>Views</th><th>Visitors</th><th>Sessions</th><th>Enquiries</th><th>Quote starts</th><th>Quote submissions</th><th>Booking request completions</th><th>Conversion rate</th><th>View change</th><th>Status</th></tr></thead><tbody>
+                    {% for row in local_seo_report.pages %}<tr><td><a href="{{ row.path }}">{{ row.path }}</a></td><td>{{ row.suburb }}</td><td>{{ row.service_type }}</td><td>{{ row.page_views }}</td><td>{{ row.visitors }}</td><td>{{ row.sessions }}</td><td>{{ row.enquiries }}</td><td>{{ row.quote_starts }}</td><td>{{ row.quote_submissions }}</td><td>{{ row.booking_conversions }}</td><td>{% if row.conversion_rate != None %}{{ row.conversion_rate }}%{% else %}—{% endif %}</td><td>{% if row.page_view_change_percent != None %}{{ row.page_view_change_percent }}%{% else %}—{% endif %}</td><td>{% if row.declining %}Declining{% elif row.high_traffic_low_conversion %}High traffic · low conversion{% elif row.insufficient_data %}Insufficient data{% else %}—{% endif %}</td></tr>
+                    {% empty %}<tr><td colspan="13">No classified service or suburb landing pages have recorded activity yet.</td></tr>{% endfor %}
+                </tbody></table>
+            </div>
+        </article>
+
+        <article class="wa-panel wa-local-wide">
+            <header class="wa-panel-header"><div><span class="wa-kicker">Location visualisation</span><h2>Suburb map</h2><p>No map is shown until verified geographic coordinates are available for the service-area dataset.</p></div></header>
+            <div class="wa-empty"><strong>Suburb-level page performance is available above</strong><span>The current suburb records provide names and some postcodes, but no verified map coordinates. Visitor locations are not inferred from IP addresses.</span></div>
+        </article>
+    </section>
+
+    <section id="acquisition" class="wa-grid wa-content-grid">
         <article class="wa-panel">
             <header class="wa-panel-header"><div><span class="wa-kicker">Content performance</span><h2>Most visited pages</h2><p>Pages with the most tracked page-view events.</p></div><span class="wa-panel-badge">Top 10</span></header>
             <div class="wa-rank-list">
                 {% for page in popular_pages %}
                     <div class="wa-rank-row"><span class="wa-rank-number">{{ forloop.counter|stringformat:"02d" }}</span><div class="wa-rank-copy"><strong title="{{ page.page_url }}">{{ page.page_url }}</strong><div class="wa-progress-track"><i style="width:{% widthratio page.total popular_pages.0.total 100 %}%"></i></div></div><b>{{ page.total }}</b></div>
-                {% empty %}<div class="wa-empty"><strong>No page views yet</strong><span>Page performance appears after the site receives tracked visits.</span></div>{% endfor %}
+                {% empty %}<div class="wa-empty"><strong>No page views in this reporting window</strong><span>Page metrics only include tracked events recorded during the selected dates.</span></div>{% endfor %}
             </div>
         </article>
 
@@ -100,7 +471,7 @@
             <div class="wa-source-list">
                 {% for source in traffic_sources %}
                     <div class="wa-source-row"><div><strong>{{ source.source }}</strong><span>{{ source.total }} session{{ source.total|pluralize }}</span></div><div class="wa-progress-track"><i style="width:{% widthratio source.total sessions_period 100 %}%"></i></div></div>
-                {% empty %}<div class="wa-empty"><strong>No source data yet</strong><span>Traffic attribution appears as sessions are recorded.</span></div>{% endfor %}
+                {% empty %}<div class="wa-empty"><strong>No sessions in this reporting window</strong><span>Traffic sources are reported for sessions recorded during the selected dates.</span></div>{% endfor %}
             </div>
             <div class="wa-source-footnote">Add UTM tags to campaign links for more reliable attribution.</div>
         </article>
@@ -109,22 +480,23 @@
     <section class="wa-grid wa-content-grid">
         <article class="wa-panel">
             <header class="wa-panel-header"><div><span class="wa-kicker">On-site search</span><h2>Popular searches</h2><p>What visitors are trying to find.</p></div><span class="wa-panel-badge">Top 10</span></header>
-            <div class="wa-simple-list">{% for search in popular_searches %}<div class="wa-simple-row"><span class="wa-search-mark">⌕</span><strong>{{ search.query }}</strong><b>{{ search.total }}</b></div>{% empty %}<div class="wa-empty"><strong>No searches recorded</strong><span>Search terms will surface here when visitors use site search.</span></div>{% endfor %}</div>
+            <div class="wa-simple-list">{% for search in popular_searches %}<div class="wa-simple-row"><span class="wa-search-mark">⌕</span><strong>{{ search.query }}</strong><b>{{ search.total }}</b></div>{% empty %}<div class="wa-empty"><strong>No on-site searches in this reporting window</strong><span>Search terms are shown only for the selected dates.</span></div>{% endfor %}</div>
         </article>
         <article class="wa-panel">
             <header class="wa-panel-header"><div><span class="wa-kicker">Device profile</span><h2>Visitor technology</h2><p>Device share for this reporting window.</p></div></header>
-            <div class="wa-tech-list">{% for device in device_breakdown %}<div class="wa-tech-row"><div><span>{{ device.device_type }}</span><b>{{ device.percentage }}%</b></div><div class="wa-progress-track"><i style="width:{{ device.percentage }}%"></i></div><small>{{ device.total }} visitor{{ device.total|pluralize }}</small></div>{% empty %}<div class="wa-empty"><strong>No device data</strong><span>Device breakdown appears with tracked visits.</span></div>{% endfor %}</div>
+            <div class="wa-tech-list">{% for device in device_breakdown %}<div class="wa-tech-row"><div><span>{{ device.device_type }}</span><b>{{ device.percentage }}%</b></div><div class="wa-progress-track"><i style="width:{{ device.percentage }}%"></i></div><small>{{ device.total }} visitor{{ device.total|pluralize }}</small></div>{% empty %}<div class="wa-empty"><strong>No device data in this reporting window</strong><span>Device breakdown uses tracked visits within the selected dates.</span></div>{% endfor %}</div>
             <div class="wa-tech-tags">{% for browser in browser_breakdown %}<span>{{ browser.browser }} <b>{{ browser.percentage }}%</b></span>{% empty %}<span>Browser details unavailable</span>{% endfor %}</div>
         </article>
     </section>
 
-    <section class="wa-panel wa-activity-panel">
+    <section id="activity" class="wa-panel wa-activity-panel">
         <header class="wa-panel-header"><div><span class="wa-kicker">Visitor journey</span><h2>Recent website activity</h2><p>Latest tracked events within {{ period_label|lower }}.</p></div><span class="wa-panel-badge">{{ recent_activity|length }} events</span></header>
         <div class="wa-activity-table-wrap"><table class="wa-activity-table"><thead><tr><th>Activity</th><th>Page</th><th>Visitor technology</th><th>Time</th></tr></thead><tbody>
             {% for activity in recent_activity %}
-                <tr><td><span class="wa-event-pill">{{ activity.get_event_type_display }}</span>{% if activity.element %}<small>{{ activity.element }}</small>{% endif %}</td><td class="wa-page-cell" title="{{ activity.page_url }}">{{ activity.page_url|default:"—" }}</td><td>{{ activity.visitor.device_type|default:"Unknown" }} · {{ activity.visitor.browser|default:"Unknown" }}</td><td><time datetime="{{ activity.created_at|date:'c' }}">{{ activity.created_at|date:"j M, H:i" }}</time></td></tr>
-            {% empty %}<tr><td colspan="4"><div class="wa-empty"><strong>No activity for this period</strong><span>Public website events will appear here as they are recorded.</span></div></td></tr>{% endfor %}
+                <tr><td><span class="wa-event-pill">{{ activity.get_event_type_display }}</span>{% if activity.element %}<small>{{ activity.element }}</small>{% endif %}</td><td class="wa-page-cell" title="{{ activity.page_url }}">{{ activity.page_url|default:"—" }}</td><td>{{ activity.visitor.device_type|default:"Unknown" }} · {{ activity.visitor.browser|default:"Unknown" }}</td><td><time datetime="{{ activity.created_at|timezone:'Australia/Adelaide'|date:'c' }}">{{ activity.created_at|timezone:"Australia/Adelaide"|date:"j M, H:i" }}</time></td></tr>
+            {% empty %}<tr><td colspan="4"><div class="wa-empty"><strong>No public activity in this reporting window</strong><span>Visitor journey entries are limited to tracked events recorded during the selected dates.</span></div></td></tr>{% endfor %}
         </tbody></table></div>
+        <div class="wa-source-footnote">{{ automated_sessions_period }} automated or suspicious session{{ automated_sessions_period|pluralize }} retained and excluded from human traffic metrics.</div>
     </section>
 
     <footer class="wa-next-actions"><div><span class="wa-kicker">Next steps</span><strong>Act on what visitors are telling you.</strong></div><a href="{% url 'lead_list' %}">Review quote leads <span aria-hidden="true">→</span></a><a href="{% url 'quote_followup_centre' %}">Follow up open quotes <span aria-hidden="true">→</span></a><a href="{% url 'business_intelligence' %}">Business intelligence <span aria-hidden="true">→</span></a></footer>

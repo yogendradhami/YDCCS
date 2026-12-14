@@ -29,7 +29,7 @@
             {% endif %}
         </div>
 
-        <form method="POST" action="" class="yd-quick-quote__form" id="{{ form_id|default:'quick-quote' }}-form" data-recaptcha-site-key="{{ quick_quote_form.recaptcha_site_key|default:'' }}" aria-describedby="{{ form_id|default:'quick-quote' }}-feedback">
+        <form method="POST" action="" class="yd-quick-quote__form" id="{{ form_id|default:'quick-quote' }}-form" data-analytics-form="quote" data-recaptcha-site-key="{{ quick_quote_form.recaptcha_site_key|default:'' }}" aria-describedby="{{ form_id|default:'quick-quote' }}-feedback">
             {% csrf_token %}
             <input type="hidden" name="quick_quote_submit" value="1">
             <input type="hidden" name="source_page" value="{{ quick_quote_source_page }}">
