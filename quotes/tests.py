@@ -49,7 +49,9 @@ class QuoteFormTests(TestCase):
                 "email": "test@example.com",
                 "phone": "0400000000",
                 "property_type": "House",
+                "full_address": "12 King Street, Adelaide SA 5000",
                 "suburb_postcode": "Adelaide 5000",
+                "preferred_contact": "call",
                 "preferred_date": "2026-08-09",
                 "message": "Test quote",
                 "bedrooms": "2",
@@ -66,7 +68,40 @@ class QuoteFormTests(TestCase):
         self.assertEqual(QuoteRequest.objects.count(), 1)
         quote = QuoteRequest.objects.first()
         self.assertEqual(quote.name, "Test User")
+        self.assertEqual(quote.full_address, "12 King Street, Adelaide SA 5000")
+        self.assertEqual(quote.preferred_contact, "call")
         self.assertEqual(quote.estimated_price, 120 + 2 * 30 + 1 * 20)
+
+    @patch("quotes.forms.requests.post")
+    def test_quote_form_submission_does_not_require_email_otp(self, mock_post):
+        mock_post.return_value = Mock()
+        mock_post.return_value.raise_for_status.return_value = None
+        mock_post.return_value.json.return_value = {"success": True}
+
+        page = self.client.get("/", HTTP_HOST="127.0.0.1")
+        response = self.client.post(
+            "/",
+            {
+                "name": "Unverified Quote User",
+                "email": "unverified@example.com",
+                "phone": "0400000000",
+                "property_type": "House",
+                "full_address": "12 King Street, Adelaide SA 5000",
+                "suburb_postcode": "Adelaide 5000",
+                "preferred_contact": "call",
+                "preferred_date": "2026-08-09",
+                "message": "Please provide a quote.",
+                "bedrooms": "2",
+                "bathrooms": "1",
+                "lead_source": "website",
+                "g-recaptcha-response": "localhost-test-token",
+                "workflow_key": page.context["form"]["workflow_key"].value(),
+            },
+            HTTP_HOST="127.0.0.1",
+        )
+
+        self.assertRedirects(response, "/#quote", fetch_redirect_response=False)
+        self.assertEqual(QuoteRequest.objects.count(), 1)
 
     @patch("quotes.forms.requests.post")
     def test_quote_form_returns_error_for_invalid_image_upload(self, mock_post):
@@ -88,7 +123,9 @@ class QuoteFormTests(TestCase):
                 "email": "test@example.com",
                 "phone": "0400000000",
                 "property_type": "House",
+                "full_address": "12 King Street, Adelaide SA 5000",
                 "suburb_postcode": "Adelaide 5000",
+                "preferred_contact": "call",
                 "preferred_date": "2026-08-09",
                 "message": "Test quote",
                 "bedrooms": "2",
@@ -125,7 +162,9 @@ class QuoteFormTests(TestCase):
             "email": "test@example.com",
             "phone": "0400000000",
             "property_type": "House",
+            "full_address": "12 King Street, Adelaide SA 5000",
             "suburb_postcode": "Adelaide 5000",
+            "preferred_contact": "call",
             "preferred_date": "2026-08-09",
             "message": "Test quote",
             "bedrooms": "2",
@@ -180,7 +219,9 @@ class QuoteImageUploadTests(TestCase):
             "email": "direct@example.com",
             "phone": "0400000000",
             "property_type": "House",
+            "full_address": "12 King Street, Adelaide SA 5000",
             "suburb_postcode": "Adelaide 5000",
+            "preferred_contact": "call",
             "preferred_date": "2026-08-09",
             "message": "Direct upload test",
             "bedrooms": "2",
@@ -471,7 +512,9 @@ class QuoteServiceTests(TestCase):
             "email": "service@example.com",
             "phone": "0400000000",
             "property_type": "House",
+            "full_address": "12 King Street, Adelaide SA 5000",
             "suburb_postcode": "Adelaide 5000",
+            "preferred_contact": "email",
             "bedrooms": 2,
             "bathrooms": 1,
             "lead_source": "website",
@@ -697,14 +740,16 @@ class QuickQuoteFlowTests(TestCase):
             "name": "Quick Quote Customer",
             "phone": "0430 049 865",
             "email": "quick@example.com",
+            "full_address": "8 Example Road, Norwood SA 5067",
             "suburb_postcode": "Norwood 5067",
+            "preferred_contact": "call",
             "service": "house-cleaning",
             "property_type": "House",
         }
         data.update(overrides)
         return data
 
-    def post_verified(self, path, data, **extra):
+    def post_quote(self, path, data, **extra):
         data = dict(data)
         if not data.get("workflow_key"):
             form_page = self.client.get(
@@ -714,7 +759,6 @@ class QuickQuoteFlowTests(TestCase):
             data["workflow_key"] = form_page.context[
                 "quick_quote_form"
             ]["workflow_key"].value()
-        mark_public_email_verified(self.client, data["email"])
         return self.client.post(path, data, **extra)
 
     def test_component_renders_on_conversion_pages(self):
@@ -776,7 +820,7 @@ class QuickQuoteFlowTests(TestCase):
     def test_valid_ajax_submission_stays_on_current_page_and_emails_both_recipients(
         self, admin_email, customer_email
     ):
-        response = self.post_verified(
+        response = self.post_quote(
             "/services/oven-cleaning-adelaide/",
             self.valid_data(service="oven-cleaning"),
             HTTP_HOST="localhost",
@@ -801,7 +845,7 @@ class QuickQuoteFlowTests(TestCase):
     def test_suburb_page_quote_submission_saves_the_preset_suburb(
         self, _admin_email, _customer_email
     ):
-        response = self.post_verified(
+        response = self.post_quote(
             "/local/adelaide/melrose-park-5039/",
             self.valid_data(suburb_postcode="Melrose Park 5039"),
             HTTP_HOST="localhost",
@@ -820,7 +864,7 @@ class QuickQuoteFlowTests(TestCase):
     def test_quick_quote_saves_customer_message_with_requested_service(
         self, _admin_email, _customer_email
     ):
-        response = self.post_verified(
+        response = self.post_quote(
             "/contact/",
             self.valid_data(message="Please call after 3 pm."),
             HTTP_HOST="localhost",
@@ -829,6 +873,8 @@ class QuickQuoteFlowTests(TestCase):
 
         self.assertTrue(response.json()["success"])
         quote = QuoteRequest.objects.get()
+        self.assertEqual(quote.full_address, "8 Example Road, Norwood SA 5067")
+        self.assertEqual(quote.preferred_contact, "call")
         self.assertIn("Requested service: house-cleaning", quote.message)
         self.assertIn("Customer message:\nPlease call after 3 pm.", quote.message)
 
@@ -842,6 +888,8 @@ class QuickQuoteFlowTests(TestCase):
                 service="",
                 property_type="",
                 suburb_postcode="",
+                full_address="",
+                preferred_contact="",
             ),
             HTTP_HOST="localhost",
             HTTP_X_REQUESTED_WITH="XMLHttpRequest",
@@ -854,20 +902,21 @@ class QuickQuoteFlowTests(TestCase):
         self.assertIn("phone", response.json()["errors"])
         self.assertIn("service", response.json()["errors"])
         self.assertIn("property_type", response.json()["errors"])
-        self.assertIn("suburb_postcode", response.json()["errors"])
+        self.assertIn("full_address", response.json()["errors"])
+        self.assertIn("preferred_contact", response.json()["errors"])
         self.assertEqual(QuoteRequest.objects.count(), 0)
 
-    def test_unverified_email_is_blocked_before_quote_is_saved(self):
-        response = self.client.post(
+    def test_unverified_email_can_submit_quote_without_otp(self):
+        response = self.post_quote(
             "/contact/",
             self.valid_data(),
             HTTP_HOST="localhost",
             HTTP_X_REQUESTED_WITH="XMLHttpRequest",
         )
 
-        self.assertEqual(response.status_code, 403)
-        self.assertTrue(response.json()["requires_email_verification"])
-        self.assertEqual(QuoteRequest.objects.count(), 0)
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["success"])
+        self.assertEqual(QuoteRequest.objects.count(), 1)
 
     def test_native_validation_failure_renders_on_same_page_with_values(self):
         response = self.client.post(
@@ -885,7 +934,7 @@ class QuickQuoteFlowTests(TestCase):
 
     @patch("core.views.create_quote_request", side_effect=RuntimeError("private detail"))
     def test_server_failure_is_safe_and_stays_on_the_submitted_page(self, create_quote):
-        response = self.post_verified(
+        response = self.post_quote(
             "/pricing/",
             self.valid_data(),
             HTTP_HOST="localhost",
@@ -903,7 +952,7 @@ class QuickQuoteFlowTests(TestCase):
     def test_email_failures_are_reported_without_losing_saved_request(
         self, admin_email, customer_email
     ):
-        response = self.post_verified(
+        response = self.post_quote(
             "/pricing/",
             self.valid_data(),
             HTTP_HOST="localhost",
@@ -928,7 +977,7 @@ class QuickQuoteFlowTests(TestCase):
         data["workflow_key"] = form_page.context[
             "quick_quote_form"
         ]["workflow_key"].value()
-        first = self.post_verified(
+        first = self.post_quote(
             "/contact/",
             data,
             HTTP_HOST="localhost",
@@ -949,7 +998,7 @@ class QuickQuoteFlowTests(TestCase):
     @patch("core.views.send_customer_quote_email", return_value=True)
     @patch("core.views.send_admin_quote_email", return_value=True)
     def test_native_submission_renders_success_on_same_page(self, admin_email, customer_email):
-        response = self.post_verified(
+        response = self.post_quote(
             "/contact/",
             self.valid_data(),
             HTTP_HOST="localhost",
@@ -975,7 +1024,7 @@ class QuickQuoteFlowTests(TestCase):
         ]
         for path, service in cases:
             with self.subTest(path=path):
-                response = self.post_verified(
+                response = self.post_quote(
                     path,
                     self.valid_data(service=service),
                     HTTP_HOST="localhost",
@@ -1005,6 +1054,18 @@ class QuickQuoteFlowTests(TestCase):
         form = QuickQuoteForm(data=self.valid_data(phone="123"))
         self.assertFalse(form.is_valid())
         self.assertIn("phone", form.errors)
+
+    def test_quick_quote_accepts_all_preferred_contact_choices(self):
+        self.assertEqual(
+            set(QuickQuoteForm.base_fields["preferred_contact"].choices[1:]),
+            set(QuoteRequest.PREFERRED_CONTACT_CHOICES),
+        )
+        for preferred_contact, _label in QuoteRequest.PREFERRED_CONTACT_CHOICES:
+            with self.subTest(preferred_contact=preferred_contact):
+                form = QuickQuoteForm(
+                    data=self.valid_data(preferred_contact=preferred_contact)
+                )
+                self.assertTrue(form.is_valid(), form.errors)
 
     @override_settings(
         EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
@@ -1041,5 +1102,9 @@ class QuickQuoteFlowTests(TestCase):
         self.assertIn("https://ydcleaning.com.au/services/house-cleaning/", admin_message.body)
         self.assertIn("2026-09-29 10:30", admin_message.body)
         self.assertIn("NEW QUICK QUOTE REQUEST", admin_message.body)
+        self.assertIn("Full address: 8 Example Road, Norwood SA 5067", admin_message.body)
+        self.assertIn("Preferred contact: Call", admin_message.body)
 
         self.assertIn("YD Commercial Cleaning", customer_html)
+        self.assertIn("8 Example Road, Norwood SA 5067", customer_html)
+        self.assertIn("Call", customer_html)

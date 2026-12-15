@@ -37,6 +37,7 @@ Create or update cleaning job bookings for YD Commercial Cleaning Services.
         {% csrf_token %}
         {{ form.service_type.as_hidden }}
         {{ form.quoted_price.as_hidden }}
+        {{ form.suburb_postcode }}
 
         <section class="booking-editor-section">
             <div class="booking-section-heading">
@@ -64,12 +65,6 @@ Create or update cleaning job bookings for YD Commercial Cleaning Services.
                 <label>Booking Time</label>
                 {{ form.booking_time }}
                 <div class="text-danger">{{ form.booking_time.errors }}</div>
-            </div>
-
-            <div class="form-group">
-                <label>Suburb/Postcode</label>
-                {{ form.suburb_postcode }}
-                <div class="text-danger">{{ form.suburb_postcode.errors }}</div>
             </div>
 
             <div class="form-group">

@@ -57,6 +57,15 @@ class BookingServiceTests(TestCase):
 		self.assertEqual(first.pk, second.pk)
 		self.assertEqual(Booking.objects.count(), 1)
 
+	def test_full_address_does_not_require_separate_legacy_suburb_field(self):
+		booking, created = create_booking(
+			**self.booking_kwargs(suburb_postcode="")
+		)
+
+		self.assertTrue(created)
+		self.assertEqual(booking.address, "1 King Street")
+		self.assertEqual(booking.suburb_postcode, "")
+
 	def test_booking_saves_multiple_work_orders_and_sums_the_quoted_price(self):
 		booking, created = create_booking(
 			**self.booking_kwargs(),
@@ -79,7 +88,7 @@ class BookingServiceTests(TestCase):
 
 
 	def test_invalid_inputs_and_untrusted_employee_are_rejected(self):
-		for key in ("service_type", "booking_date", "booking_time", "address", "suburb_postcode"):
+		for key in ("service_type", "booking_date", "booking_time", "address"):
 			data = self.booking_kwargs()
 			data[key] = "Invalid" if key == "service_type" else None
 			with self.subTest(key=key), self.assertRaises(ValueError):
@@ -162,6 +171,8 @@ class BookingServiceTests(TestCase):
 			"Carpet Cleaning",
 			dict(PublicBookingForm().fields["service_type"].choices),
 		)
+		self.assertEqual(BookingForm().fields["address"].label, "Full address")
+		self.assertTrue(BookingForm().fields["suburb_postcode"].widget.is_hidden)
 
 	def test_booking_service_labels_hide_adelaide_but_keep_catalog_values(self):
 		Service.objects.create(

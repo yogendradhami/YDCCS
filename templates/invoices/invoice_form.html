@@ -437,6 +437,19 @@
 
                     {{ form.amount.as_hidden }}
 
+                    <div class="invoice-form-group">
+                        <label for="{{ form.discount_type.id_for_label }}">Discount type</label>
+                        {{ form.discount_type }}
+                        {% if form.discount_type.errors %}<div class="invoice-errors">{{ form.discount_type.errors }}</div>{% endif %}
+                    </div>
+
+                    <div class="invoice-form-group">
+                        <label for="{{ form.discount_value.id_for_label }}">Discount value</label>
+                        {{ form.discount_value }}
+                        <div class="invoice-help">Enter a dollar amount or a percentage. The discount is applied before GST.</div>
+                        {% if form.discount_value.errors %}<div class="invoice-errors">{{ form.discount_value.errors }}</div>{% endif %}
+                    </div>
+
 
                     <div class="invoice-form-group">
 
@@ -528,6 +541,7 @@
                     {% if work_order_formset.non_form_errors %}<div class="invoice-errors">{{ work_order_formset.non_form_errors }}</div>{% endif %}
                     <div class="invoice-work-order-summary">
                         Subtotal: $<span id="invoice-work-order-subtotal">0.00</span><br>
+                        Discount: -$<span id="invoice-work-order-discount">0.00</span><br>
                         GST (10%): $<span id="invoice-work-order-gst">0.00</span><br>
                         Grand total: $<span id="invoice-work-order-grand-total">0.00</span>
                     </div>
@@ -616,6 +630,8 @@
     const addButton = document.getElementById("add-invoice-work-order");
     const bookingSelect = document.getElementById("id_booking");
     const amountInput = document.getElementById("id_amount");
+    const discountTypeSelect = document.getElementById("id_discount_type");
+    const discountValueInput = document.getElementById("id_discount_value");
     const bookingData = JSON.parse(
         document.getElementById("booking-work-orders-data").textContent
     );
@@ -645,11 +661,19 @@
                 subtotal += Number(price.value || 0);
             }
         });
-        const gst = Math.round(subtotal * 10) / 100;
+        const discountType = discountTypeSelect?.value || "amount";
+        const discountValue = Math.max(0, Number(discountValueInput?.value || 0));
+        const requestedDiscount = discountType === "percentage"
+            ? Math.round(subtotal * discountValue) / 100
+            : discountValue;
+        const discount = Math.min(subtotal, requestedDiscount);
+        const taxableSubtotal = Math.max(0, subtotal - discount);
+        const gst = Math.round(taxableSubtotal * 10) / 100;
         document.getElementById("invoice-work-order-subtotal").textContent = subtotal.toFixed(2);
+        document.getElementById("invoice-work-order-discount").textContent = discount.toFixed(2);
         document.getElementById("invoice-work-order-gst").textContent = gst.toFixed(2);
         document.getElementById("invoice-work-order-grand-total").textContent =
-            (subtotal + gst).toFixed(2);
+            (taxableSubtotal + gst).toFixed(2);
         amountInput.value = subtotal.toFixed(2);
     };
 
@@ -658,6 +682,8 @@
         updateTotals();
     });
     rows.addEventListener("input", updateTotals);
+    discountTypeSelect?.addEventListener("change", updateTotals);
+    discountValueInput?.addEventListener("input", updateTotals);
     rows.addEventListener("click", (event) => {
         const button = event.target.closest(".remove-invoice-work-order");
         if (!button) return;

@@ -45,7 +45,8 @@ def send_admin_email(quote):
             <li>Email: {quote.email}</li>
             <li>Phone: {quote.phone}</li>
             <li>Property Type: {quote.property_type}</li>
-            <li>Suburb: {quote.suburb_postcode}</li>
+            <li>Full address: {quote.full_address or quote.suburb_postcode}</li>
+            <li>Preferred contact: {quote.get_preferred_contact_display()}</li>
         </ul>
 
         <p>{quote.message}</p>

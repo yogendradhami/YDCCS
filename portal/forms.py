@@ -75,24 +75,6 @@ class CustomerRegisterForm(forms.Form):
         ),
     )
 
-    # Customer suburb/postcode field
-    suburb_postcode = forms.CharField(
-        required=False,
-        max_length=150,
-        validators=[
-            RegexValidator(
-                r"^[^\W\d_][^\d\n]*\s+\d{4}$",
-                "Enter a suburb and 4-digit postcode, for example Prospect 5082.",
-            )
-        ],
-        widget=forms.TextInput(
-            attrs={
-                "class": "form-control",
-                "placeholder": "e.g., Prospect 5082",
-            }
-        ),
-    )
-
     # Customer password field
     password = forms.CharField(
         widget=forms.PasswordInput(
@@ -214,7 +196,6 @@ class CustomerProfileForm(forms.ModelForm):
             "phone",
             "address",
             "property_type",
-            "suburb_postcode",
             "notes",
         ]
 
@@ -222,9 +203,12 @@ class CustomerProfileForm(forms.ModelForm):
             "full_name": forms.TextInput(attrs={"class": "form-control"}),
             "email": forms.EmailInput(attrs={"class": "form-control"}),
             "phone": forms.TextInput(attrs={"class": "form-control"}),
-            "address": forms.TextInput(attrs={"class": "form-control"}),
+            "address": forms.TextInput(attrs={
+                "class": "form-control",
+                "placeholder": "Street address, suburb and postcode",
+                "autocomplete": "street-address",
+            }),
             "property_type": forms.TextInput(attrs={"class": "form-control"}),
-            "suburb_postcode": forms.TextInput(attrs={"class": "form-control"}),
             "notes": forms.Textarea(
                 attrs={
                     "class": "form-control",
@@ -232,6 +216,10 @@ class CustomerProfileForm(forms.ModelForm):
                 }
             ),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["address"].label = "Full address"
 
 
 class CustomerPasswordForm(PasswordChangeForm):

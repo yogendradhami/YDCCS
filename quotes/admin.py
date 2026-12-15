@@ -32,6 +32,8 @@ class QuoteRequestAdmin(admin.ModelAdmin):
         "email",
         "phone",
         "property_type",
+        "full_address",
+        "preferred_contact",
         "suburb_postcode",
         "preferred_date",
         "status_badge",
@@ -43,6 +45,7 @@ class QuoteRequestAdmin(admin.ModelAdmin):
         "name",
         "email",
         "phone",
+        "full_address",
         "suburb_postcode",
     )
 

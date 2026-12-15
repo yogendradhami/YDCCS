@@ -136,12 +136,17 @@ def create_quote_request(
 
 
 def create_quote_from_workflow(*, data, workflow_key=None):
-    required = ("name", "email", "phone", "property_type", "suburb_postcode")
+    required = ("name", "email", "phone", "property_type")
     if any(not data.get(field) for field in required):
         raise ValueError("Quote details are incomplete.")
+    if not (data.get("full_address") or data.get("suburb_postcode")):
+        raise ValueError("A full service address is required.")
 
     if data["property_type"] not in dict(QuoteRequest.PROPERTY_TYPES):
         raise ValueError("Unsupported quote property type.")
+    preferred_contact = data.get("preferred_contact", "email")
+    if preferred_contact not in dict(QuoteRequest.PREFERRED_CONTACT_CHOICES):
+        raise ValueError("Unsupported preferred contact method.")
 
     if workflow_key:
         existing = QuoteRequest.objects.filter(idempotency_key=workflow_key).first()
@@ -153,7 +158,9 @@ def create_quote_from_workflow(*, data, workflow_key=None):
         email=data["email"],
         phone=data["phone"],
         property_type=data["property_type"],
-        suburb_postcode=data["suburb_postcode"],
+        full_address=data.get("full_address", ""),
+        suburb_postcode=data.get("suburb_postcode", ""),
+        preferred_contact=preferred_contact,
         message=data.get("message", ""),
         lead_source="website",
         estimated_price=0,
@@ -221,6 +228,7 @@ def convert_quote_to_booking(*, quote_id, booking_date, booking_time, workflow_k
             email=quote.email,
             name=quote.name,
             phone=quote.phone,
+            address=quote.full_address,
             property_type=quote.property_type,
             suburb_postcode=quote.suburb_postcode,
             create=True,
@@ -234,7 +242,7 @@ def convert_quote_to_booking(*, quote_id, booking_date, booking_time, workflow_k
             service_type=service_type,
             booking_date=booking_date,
             booking_time=booking_time,
-            address=customer.address or "Address not provided",
+            address=quote.full_address or customer.address or "Address not provided",
             suburb_postcode=quote.suburb_postcode,
             quoted_price=quote.estimated_price,
             notes=quote.message,

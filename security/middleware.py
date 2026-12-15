@@ -90,7 +90,7 @@ class AttackMonitoringMiddleware(MiddlewareMixin):
 
 
 class PublicEmailVerificationMiddleware(MiddlewareMixin):
-    """Require a one-time email code before public email forms are processed."""
+    """Legacy public email verification middleware; retained but not enabled."""
 
     EXCLUDED_PREFIXES = (
         "/admin/",

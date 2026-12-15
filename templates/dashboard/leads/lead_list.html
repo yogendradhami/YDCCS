@@ -142,7 +142,7 @@
                                 </div>
                             </td>
                             <td data-label="Property &amp; Location">
-                                <div class="property-summary"><strong>{{ quote.get_property_type_display }}</strong><span>{{ quote.suburb_postcode }}</span></div>
+                                <div class="property-summary"><strong>{{ quote.get_property_type_display }}</strong><span>{{ quote.full_address|default:quote.suburb_postcode }}</span></div>
                                 <details class="lead-details-disclosure">
                                     <summary>Full submission <span aria-hidden="true">⌄</span></summary>
                                     <div class="lead-submission-details">
@@ -152,7 +152,8 @@
                                             <div><dt>Email</dt><dd><a href="mailto:{{ quote.email }}">{{ quote.email }}</a></dd></div>
                                             <div><dt>Phone</dt><dd><a href="tel:{{ quote.phone }}">{{ quote.phone }}</a></dd></div>
                                             <div><dt>Property type</dt><dd>{{ quote.get_property_type_display }}</dd></div>
-                                            <div><dt>Suburb / postcode</dt><dd>{{ quote.suburb_postcode }}</dd></div>
+                                            <div><dt>Full address</dt><dd>{{ quote.full_address|default:quote.suburb_postcode|default:"Not provided" }}</dd></div>
+                                            <div><dt>Preferred contact</dt><dd>{{ quote.get_preferred_contact_display }}</dd></div>
                                             <div><dt>Preferred date</dt><dd>{{ quote.preferred_date|date:"M j, Y"|default:"Not specified" }}</dd></div>
                                             <div><dt>Bedrooms</dt><dd>{{ quote.bedrooms }}</dd></div>
                                             <div><dt>Bathrooms</dt><dd>{{ quote.bathrooms }}</dd></div>

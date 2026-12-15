@@ -91,6 +91,9 @@ class BookingForm(BookingServiceChoicesValidationMixin, forms.ModelForm):
             if current_service and current_service not in dict(service_choices):
                 service_choices.append((current_service, current_service))
         self.fields["service_type"].choices = service_choices
+        self.fields["address"].label = "Full address"
+        self.fields["suburb_postcode"].required = False
+        self.fields["suburb_postcode"].widget = forms.HiddenInput()
         self.fields["service_type"].required = False
         self.fields["quoted_price"].required = False
         if not self.is_bound and service_choices:
@@ -241,11 +244,16 @@ class PublicBookingForm(BookingServiceChoicesValidationMixin, forms.ModelForm):
     email = forms.EmailField()
     phone = forms.CharField(max_length=30)
     workflow_key = forms.CharField(required=False, widget=forms.HiddenInput())
+    suburb_postcode = forms.CharField(
+        required=False,
+        widget=forms.HiddenInput(),
+    )
 
     def __init__(self, *args, **kwargs):
         self.idempotency_key = kwargs.pop("idempotency_key", None)
         super().__init__(*args, **kwargs)
         self.fields["service_type"].choices = get_booking_service_choices()
+        self.fields["address"].label = "Full address"
 
     class Meta:
         model = Booking
@@ -260,6 +268,15 @@ class PublicBookingForm(BookingServiceChoicesValidationMixin, forms.ModelForm):
             "suburb_postcode",
             "notes",
         ]
+
+        widgets = {
+            "address": forms.TextInput(
+                attrs={
+                    "placeholder": "Street address, suburb and postcode",
+                    "autocomplete": "street-address",
+                }
+            ),
+        }
 
     def clean(self):
         cleaned_data = super().clean()

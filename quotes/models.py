@@ -45,6 +45,12 @@ class QuoteRequest(models.Model):
         ("other", "Other"),
     ]
 
+    PREFERRED_CONTACT_CHOICES = [
+        ("call", "Call"),
+        ("message", "Message"),
+        ("email", "Email"),
+    ]
+
     # -------------------------------
     # Customer details
     # -------------------------------
@@ -59,7 +65,13 @@ class QuoteRequest(models.Model):
     # Property and booking details
     # -------------------------------
     property_type = models.CharField(max_length=100, choices=PROPERTY_TYPES)
-    suburb_postcode = models.CharField(max_length=150)
+    full_address = models.CharField(max_length=255, blank=True)
+    suburb_postcode = models.CharField(max_length=150, blank=True)
+    preferred_contact = models.CharField(
+        max_length=10,
+        choices=PREFERRED_CONTACT_CHOICES,
+        default="email",
+    )
     preferred_date = models.DateField(null=True, blank=True)
     message = models.TextField(blank=True)
 

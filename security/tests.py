@@ -1,5 +1,6 @@
 from django.contrib.auth import get_user_model
 from django.contrib.auth import authenticate
+from django.conf import settings
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -180,3 +181,29 @@ class PortalLoginLockoutPausedTests(TestCase):
             ),
             self.user,
         )
+
+
+class PublicEmailVerificationScopeTests(TestCase):
+    def test_public_email_otp_middleware_is_not_enabled(self):
+        self.assertNotIn(
+            "security.middleware.PublicEmailVerificationMiddleware",
+            settings.MIDDLEWARE,
+        )
+
+    def test_public_email_otp_script_is_not_loaded_on_website_pages(self):
+        response = self.client.get("/", HTTP_HOST="localhost")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "public-email-verification.js")
+
+    def test_public_email_forms_are_not_blocked_by_email_otp(self):
+        response = self.client.post(
+            "/newsletter/subscribe/",
+            {"email": "subscriber@example.com"},
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+            HTTP_HOST="localhost",
+        )
+
+        self.assertNotEqual(response.status_code, 403)
+        if response.headers.get("Content-Type", "").startswith("application/json"):
+            self.assertNotIn("requires_email_verification", response.json())

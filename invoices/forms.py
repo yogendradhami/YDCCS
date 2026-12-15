@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from django import forms
 from django.forms import formset_factory
 
@@ -32,6 +34,36 @@ InvoiceWorkOrderFormSet = formset_factory(
 
 
 class InvoiceForm(forms.ModelForm):
+    discount_type = forms.ChoiceField(
+        choices=Invoice.DISCOUNT_TYPE_CHOICES,
+        required=False,
+        widget=forms.Select(attrs={"class": "form-control"}),
+    )
+    discount_value = forms.DecimalField(
+        required=False,
+        min_value=Decimal("0.00"),
+        max_digits=10,
+        decimal_places=2,
+        widget=forms.NumberInput(
+            attrs={
+                "class": "form-control",
+                "step": "0.01",
+                "min": "0",
+            }
+        ),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.pk:
+            self.initial["discount_value"] = (
+                self.instance.discount_value
+                if self.instance.discount_value is not None
+                else self.instance.discount_amount
+            )
+        else:
+            self.initial.setdefault("discount_type", "amount")
+            self.initial.setdefault("discount_value", Decimal("0.00"))
 
     class Meta:
 
@@ -43,6 +75,8 @@ class InvoiceForm(forms.ModelForm):
             "due_date",
             "description",
             "amount",
+            "discount_type",
+            "discount_value",
             "status",
             "notes",
         ]
@@ -128,6 +162,32 @@ class InvoiceForm(forms.ModelForm):
 
         cleaned_data = super().clean()
 
+        if "discount_type" not in self.data or not cleaned_data.get("discount_type"):
+            cleaned_data["discount_type"] = (
+                self.instance.discount_type if self.instance.pk else "amount"
+            )
+
+        if "discount_value" not in self.data:
+            if self.instance.pk:
+                cleaned_data["discount_value"] = (
+                    self.instance.discount_value
+                    if self.instance.discount_value is not None
+                    else self.instance.discount_amount
+                )
+            else:
+                cleaned_data["discount_value"] = Decimal("0.00")
+        elif cleaned_data.get("discount_value") is None:
+            cleaned_data["discount_value"] = Decimal("0.00")
+
+        discount_type = cleaned_data.get("discount_type")
+        discount_value = cleaned_data.get("discount_value")
+        if (
+            discount_type == "percentage"
+            and discount_value is not None
+            and discount_value > Decimal("100.00")
+        ):
+            self.add_error("discount_value", "Percentage discount cannot exceed 100%.")
+
         issue_date = cleaned_data.get("issue_date")
         due_date = cleaned_data.get("due_date")
 
@@ -141,3 +201,15 @@ class InvoiceForm(forms.ModelForm):
                 )
 
         return cleaned_data
+
+    def validate_discount_for_subtotal(self, subtotal):
+        if (
+            self.cleaned_data.get("discount_type") == "amount"
+            and self.cleaned_data.get("discount_value", Decimal("0.00")) > subtotal
+        ):
+            self.add_error(
+                "discount_value",
+                "Fixed discount cannot exceed the invoice subtotal.",
+            )
+            return False
+        return True

@@ -53,7 +53,7 @@ class Booking(models.Model):
     booking_time = models.TimeField()
 
     address = models.CharField(max_length=255)
-    suburb_postcode = models.CharField(max_length=150)
+    suburb_postcode = models.CharField(max_length=150, blank=True)
 
     quoted_price = models.DecimalField(max_digits=10, decimal_places=2, default=0)
 

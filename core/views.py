@@ -3342,7 +3342,9 @@ def booking(request):
                             name=form.cleaned_data["name"],
                             phone=form.cleaned_data["phone"],
                             address=form.cleaned_data["address"],
-                            suburb_postcode=form.cleaned_data["suburb_postcode"],
+                            suburb_postcode=form.cleaned_data.get(
+                                "suburb_postcode", ""
+                            ),
                             create=True,
                         )
                         booking, created = create_booking(
@@ -3351,7 +3353,9 @@ def booking(request):
                             booking_date=form.cleaned_data["booking_date"],
                             booking_time=form.cleaned_data["booking_time"],
                             address=form.cleaned_data["address"],
-                            suburb_postcode=form.cleaned_data["suburb_postcode"],
+                            suburb_postcode=form.cleaned_data.get(
+                                "suburb_postcode", ""
+                            ),
                             notes=form.cleaned_data.get("notes", ""),
                             workflow_key=workflow_key,
                         )

@@ -106,6 +106,121 @@ class ManualInvoiceEmailTests(TestCase):
             )
         )
 
+    def test_create_and_edit_pages_render_discount_controls(self):
+        create_response = self.client.get(reverse("create_invoice"))
+        self.assertContains(create_response, 'name="discount_type"')
+        self.assertContains(create_response, 'name="discount_value"')
+
+        invoice = Invoice.objects.create(
+            booking=self.booking,
+            amount=Decimal("250.00"),
+            discount_amount=Decimal("15.00"),
+            discount_value=Decimal("15.00"),
+        )
+        edit_response = self.client.get(reverse("edit_invoice", args=[invoice.pk]))
+        self.assertContains(edit_response, 'name="discount_type"')
+        self.assertContains(edit_response, 'name="discount_value"')
+        self.assertEqual(
+            edit_response.context["form"].initial["discount_value"],
+            Decimal("15.00"),
+        )
+
+    def test_manual_invoice_supports_fixed_discount(self):
+        response = self.client.post(
+            reverse("create_invoice"),
+            {
+                **self.form_data,
+                "discount_type": "amount",
+                "discount_value": "25.00",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302, response.content[:500])
+        invoice = Invoice.objects.get()
+        self.assertEqual(invoice.discount_amount, Decimal("25.00"))
+        self.assertEqual(invoice.gst_amount, Decimal("22.500"))
+        self.assertEqual(invoice.total_amount, Decimal("247.500"))
+
+    def test_percentage_discount_is_reflected_in_invoice_and_pdf(self):
+        response = self.client.post(
+            reverse("create_invoice"),
+            {
+                **self.form_data,
+                "discount_type": "percentage",
+                "discount_value": "10.00",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302, response.content[:500])
+        invoice = Invoice.objects.get()
+        self.assertEqual(invoice.discount_amount, Decimal("25.00"))
+        self.assertEqual(invoice.gst_amount, Decimal("22.500"))
+        self.assertEqual(invoice.total_amount, Decimal("247.500"))
+        self.assertEqual(invoice.booking.quoted_price, Decimal("225.00"))
+
+        detail = self.client.get(reverse("invoice_detail", args=[invoice.pk]))
+        self.assertContains(detail, "Discount (10%)")
+        self.assertContains(detail, "$25.00")
+
+        pdf = generate_invoice_pdf(invoice)
+        pdf_text = " ".join(
+            page.get_text()
+            for page in fitz.open(stream=pdf.getvalue(), filetype="pdf")
+        )
+        self.assertIn("Discount (10%)", pdf_text)
+        self.assertIn("$25.00", pdf_text)
+
+    def test_invoice_edit_recalculates_percentage_discount(self):
+        invoice = Invoice.objects.create(
+            booking=self.booking,
+            amount=Decimal("250.00"),
+        )
+
+        response = self.client.post(
+            reverse("edit_invoice", args=[invoice.pk]),
+            {
+                **self.form_data,
+                "discount_type": "percentage",
+                "discount_value": "15.00",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302, response.content[:500])
+        invoice.refresh_from_db()
+        self.assertEqual(invoice.discount_type, "percentage")
+        self.assertEqual(invoice.discount_value, Decimal("15.00"))
+        self.assertEqual(invoice.discount_amount, Decimal("37.50"))
+        self.assertEqual(invoice.gst_amount, Decimal("21.250"))
+        self.assertEqual(invoice.total_amount, Decimal("233.750"))
+
+    def test_fixed_discount_cannot_exceed_invoice_subtotal(self):
+        response = self.client.post(
+            reverse("create_invoice"),
+            {
+                **self.form_data,
+                "discount_type": "amount",
+                "discount_value": "251.00",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(Invoice.objects.count(), 0)
+        self.assertContains(response, "Fixed discount cannot exceed the invoice subtotal.")
+
+    def test_percentage_discount_cannot_exceed_one_hundred_percent(self):
+        response = self.client.post(
+            reverse("create_invoice"),
+            {
+                **self.form_data,
+                "discount_type": "percentage",
+                "discount_value": "100.01",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(Invoice.objects.count(), 0)
+        self.assertContains(response, "Percentage discount cannot exceed 100%.")
+
     @override_settings(
         EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
     )

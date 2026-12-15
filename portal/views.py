@@ -83,7 +83,6 @@ def portal_register(request):
                 email = form.cleaned_data["email"]
                 phone = form.cleaned_data["phone"]
                 address = form.cleaned_data["address"]
-                suburb_postcode = form.cleaned_data["suburb_postcode"]
 
                 user = User.objects.create_user(
                     username=email,
@@ -98,7 +97,6 @@ def portal_register(request):
                     email=email,
                     phone=phone,
                     address=address,
-                    suburb_postcode=suburb_postcode,
                     property_type="House",
                     verification_token=get_random_string(64),
                 )

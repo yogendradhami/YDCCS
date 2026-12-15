@@ -1915,6 +1915,7 @@ cleaning services Adelaide, commercial cleaning Adelaide, office cleaning Adelai
 
                     {% csrf_token %}
                     {{ form.workflow_key }}
+                    {{ form.suburb_postcode }}
                     <input
                         type="hidden"
                         name="quote_image_batch_token"
@@ -2015,20 +2016,28 @@ cleaning services Adelaide, commercial cleaning Adelaide, office cleaning Adelai
 
                         <div class="form-field">
 
-                            <label for="{{ form.suburb_postcode.id_for_label }}">
-                                Suburb / Postcode
+                            <label for="{{ form.full_address.id_for_label }}">
+                                Full address
                             </label>
 
-                            {{ form.suburb_postcode }}
+                            {{ form.full_address }}
 
-                            {% if form.suburb_postcode.errors %}
+                            {% if form.full_address.errors %}
 
                                 <div class="field-error">
-                                    {{ form.suburb_postcode.errors }}
+                                    {{ form.full_address.errors }}
                                 </div>
 
                             {% endif %}
 
+                        </div>
+
+                        <div class="form-field">
+                            <label for="{{ form.preferred_contact.id_for_label }}">Preferred contact method</label>
+                            {{ form.preferred_contact }}
+                            {% if form.preferred_contact.errors %}
+                                <div class="field-error">{{ form.preferred_contact.errors }}</div>
+                            {% endif %}
                         </div>
 
 

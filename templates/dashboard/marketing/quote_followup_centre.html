@@ -17,7 +17,7 @@
         </form>
         <div class="finance-table-wrap"><table class="finance-table"><thead><tr><th>Customer</th><th>Property</th><th>Estimate</th><th>Received</th><th>Actions</th></tr></thead><tbody>
             {% for quote in quotes %}
-                <tr><td><strong>{{ quote.name }}</strong><br><a href="mailto:{{ quote.email }}">{{ quote.email }}</a></td><td>{{ quote.get_property_type_display|default:quote.property_type }}<br><small>{{ quote.suburb_postcode|default:"Location not supplied" }}</small></td><td>${{ quote.estimated_price|floatformat:2 }}</td><td>{{ quote.created_at|date:"j M Y" }}</td><td><div class="finance-inline-actions">
+                <tr><td><strong>{{ quote.name }}</strong><br><a href="mailto:{{ quote.email }}">{{ quote.email }}</a></td><td>{{ quote.get_property_type_display|default:quote.property_type }}<br><small>{{ quote.full_address|default:quote.suburb_postcode|default:"Location not supplied" }}</small><br><small>Preferred contact: {{ quote.get_preferred_contact_display }}</small></td><td>${{ quote.estimated_price|floatformat:2 }}</td><td>{{ quote.created_at|date:"j M Y" }}</td><td><div class="finance-inline-actions">
                     <form method="post" action="{% url 'send_quote_followup_email' quote.pk %}">{% csrf_token %}<button class="finance-button-secondary" type="submit">Send follow-up</button></form>
                     <form method="post" action="{% url 'convert_quote_to_booking' quote.pk %}">{% csrf_token %}<button class="finance-button" type="submit">Convert to booking</button></form>
                 </div></td></tr>

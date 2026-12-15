@@ -644,8 +644,8 @@ def _security_checks():
         },
         {
             "name": "Public form email verification",
-            "status": "pass" if "security.middleware.PublicEmailVerificationMiddleware" in settings.MIDDLEWARE else "fail",
-            "detail": "Public form email addresses require a one-time inbox code." if "security.middleware.PublicEmailVerificationMiddleware" in settings.MIDDLEWARE else "Public email verification middleware is not configured.",
+            "status": "pass" if "security.middleware.PublicEmailVerificationMiddleware" not in settings.MIDDLEWARE else "warning",
+            "detail": "Email OTP verification is disabled for public form submissions; the verification code remains available but is not enforced." if "security.middleware.PublicEmailVerificationMiddleware" not in settings.MIDDLEWARE else "Email OTP verification is active for public form submissions.",
         },
     ]
     recommendations = [

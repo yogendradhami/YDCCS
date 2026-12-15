@@ -479,7 +479,7 @@ body { background: #edf2f2; color: var(--invoice-ink); font-family: "Avenir Next
                 </div>
 
                 <div class="invoice-total-row">
-                    <span>Discount:</span>
+                    <span>{{ invoice.discount_display_label }}:</span>
                     <strong>${{ invoice.discount_amount|floatformat:2 }}</strong>
                 </div>  
 

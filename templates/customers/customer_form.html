@@ -88,13 +88,8 @@
                             {{ form.property_type }}
                             <p class="employee-field-error">{{ form.property_type.errors }}</p>
                         </div>
-                        <div class="employee-field">
-                            <label for="{{ form.suburb_postcode.id_for_label }}">Suburb / postcode <span class="employee-optional">Optional</span></label>
-                            {{ form.suburb_postcode }}
-                            <p class="employee-field-error">{{ form.suburb_postcode.errors }}</p>
-                        </div>
                         <div class="employee-field employee-field-wide">
-                            <label for="{{ form.address.id_for_label }}">Street address <span class="employee-optional">Optional</span></label>
+                            <label for="{{ form.address.id_for_label }}">Full address <span class="employee-optional">Optional</span></label>
                             {{ form.address }}
                             <p class="employee-field-error">{{ form.address.errors }}</p>
                         </div>

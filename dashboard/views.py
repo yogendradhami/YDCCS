@@ -4239,8 +4239,8 @@ def send_quote_followup(request, quote_id):
     )
 
     suburb_postcode = (
-        str(quote.suburb_postcode).strip()
-        if quote.suburb_postcode
+        str(quote.full_address or quote.suburb_postcode).strip()
+        if quote.full_address or quote.suburb_postcode
         else "To be confirmed"
     )
 

@@ -3,7 +3,7 @@
 # File: invoices/models.py
 # ====================================================
 
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 
 from django.db import models, transaction
 from django.db.models import Sum
@@ -14,6 +14,11 @@ from customers.models import Customer
 
 
 class Invoice(models.Model):
+    DISCOUNT_TYPE_CHOICES = [
+        ("amount", "Fixed amount"),
+        ("percentage", "Percentage"),
+    ]
+
     STATUS_CHOICES = [
         ("draft", "Draft"),
         ("sent", "Sent"),
@@ -41,6 +46,20 @@ class Invoice(models.Model):
 
     discount_amount = models.DecimalField(
         max_digits=10, decimal_places=2, default=Decimal("0.00")
+    )
+
+    discount_type = models.CharField(
+        max_length=12,
+        choices=DISCOUNT_TYPE_CHOICES,
+        default="amount",
+    )
+
+    discount_value = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        default=None,
     )
 
     gst_amount = models.DecimalField(
@@ -71,7 +90,53 @@ class Invoice(models.Model):
 
     updated_at = models.DateTimeField(auto_now=True)
 
+    def calculate_discount_amount(self, amount=None):
+        if self.discount_value is None:
+            return self.discount_amount
+
+        subtotal = max(
+            Decimal(amount if amount is not None else self.amount),
+            Decimal("0.00"),
+        )
+        discount_value = max(self.discount_value, Decimal("0.00"))
+
+        if self.discount_type == "percentage":
+            discount = (subtotal * discount_value / Decimal("100")).quantize(
+                Decimal("0.01"),
+                rounding=ROUND_HALF_UP,
+            )
+        else:
+            discount = discount_value.quantize(
+                Decimal("0.01"),
+                rounding=ROUND_HALF_UP,
+            )
+
+        return min(discount, subtotal)
+
+    @property
+    def discount_display_label(self):
+        if self.discount_type == "percentage" and self.discount_value is not None:
+            value = format(self.discount_value.normalize(), "f")
+            return f"Discount ({value}%)"
+        if self.discount_value is not None and self.discount_value > 0:
+            return "Discount (fixed amount)"
+        return "Discount"
+
     def save(self, *args, **kwargs):
+        if kwargs.get("update_fields") is not None:
+            update_fields = set(kwargs["update_fields"])
+            if update_fields & {
+                "amount",
+                "discount_amount",
+                "discount_type",
+                "discount_value",
+            }:
+                kwargs["update_fields"] = update_fields | {
+                    "discount_amount",
+                    "gst_amount",
+                    "total_amount",
+                }
+
         previous = None
         if self.pk:
             previous = (
@@ -120,6 +185,9 @@ class Invoice(models.Model):
             self.due_date = self.issue_date + timezone.timedelta(days=14)
 
         gst_rate = Decimal("0.10")
+
+        if self.discount_value is not None:
+            self.discount_amount = self.calculate_discount_amount()
 
         taxable_amount = self.amount - self.discount_amount
 

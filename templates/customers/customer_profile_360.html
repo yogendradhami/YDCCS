@@ -25,7 +25,7 @@
             <div><span>EMAIL</span><strong>{% if customer.email %}<a href="mailto:{{ customer.email }}">{{ customer.email }}</a>{% else %}Not provided{% endif %}</strong></div>
             <div><span>PHONE</span><strong>{% if customer.phone %}<a href="tel:{{ customer.phone }}">{{ customer.phone }}</a>{% else %}Not provided{% endif %}</strong></div>
             <div><span>PROPERTY TYPE</span><strong>{{ customer.property_type|default:"Not specified" }}</strong></div>
-            <div><span>LOCATION</span><strong>{{ customer.suburb_postcode|default:"Not specified" }}</strong></div>
+            <div><span>LOCATION</span><strong>{{ customer.full_address|default:"Not specified" }}</strong></div>
         </div>
     </section>
 
@@ -43,9 +43,8 @@
             <dl class="records-definition-list">
                 <div><dt>Email</dt><dd>{% if customer.email %}<a href="mailto:{{ customer.email }}">{{ customer.email }}</a>{% else %}—{% endif %}</dd></div>
                 <div><dt>Phone</dt><dd>{% if customer.phone %}<a href="tel:{{ customer.phone }}">{{ customer.phone }}</a>{% else %}—{% endif %}</dd></div>
-                <div><dt>Address</dt><dd>{{ customer.address|default:"—" }}</dd></div>
+                <div><dt>Full address</dt><dd>{{ customer.full_address|default:"—" }}</dd></div>
                 <div><dt>Property type</dt><dd>{{ customer.property_type|default:"—" }}</dd></div>
-                <div><dt>Suburb / postcode</dt><dd>{{ customer.suburb_postcode|default:"—" }}</dd></div>
             </dl>
             {% if customer.notes %}<div class="customer-internal-notes"><span>INTERNAL NOTES</span><p>{{ customer.notes|linebreaksbr }}</p></div>{% endif %}
         </article>

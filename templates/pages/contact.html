@@ -504,9 +504,12 @@ Need professional cleaning in Adelaide? Request a free quote from YD Commercial 
         </div>
 
         <div class="form-field">
-            <label for="{{ form.suburb_postcode.id_for_label }}">Suburb / Postcode <span>*</span></label>
-            {{ form.suburb_postcode }}
-            {{ form.suburb_postcode.errors }}
+            <label for="{{ form.full_address.id_for_label }}">Full address <span>*</span></label>
+            {{ form.full_address }}
+            {{ form.full_address.errors }}
+            <label for="{{ form.preferred_contact.id_for_label }}">Preferred contact method <span>*</span></label>
+            {{ form.preferred_contact }}
+            {{ form.preferred_contact.errors }}
         </div>
 
         <div class="form-field">

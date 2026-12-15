@@ -204,6 +204,18 @@ Your invoice {{ invoice.invoice_number }} from YD Commercial Cleaning Services.
                 </tr>
 
                 <tr>
+                    <td width="42%" style="padding: 10px 18px; font-family: Arial, Helvetica, sans-serif; font-size: 13px; color: #718079;">Subtotal</td>
+                    <td style="padding: 10px 18px; font-family: Arial, Helvetica, sans-serif; font-size: 14px; color: #243c34;">${{ invoice.amount|floatformat:2 }}</td>
+                </tr>
+                <tr>
+                    <td width="42%" style="padding: 10px 18px; font-family: Arial, Helvetica, sans-serif; font-size: 13px; color: #718079;">{{ invoice.discount_display_label }}</td>
+                    <td style="padding: 10px 18px; font-family: Arial, Helvetica, sans-serif; font-size: 14px; color: #243c34;">-${{ invoice.discount_amount|floatformat:2 }}</td>
+                </tr>
+                <tr>
+                    <td width="42%" style="padding: 10px 18px; font-family: Arial, Helvetica, sans-serif; font-size: 13px; color: #718079;">GST</td>
+                    <td style="padding: 10px 18px; font-family: Arial, Helvetica, sans-serif; font-size: 14px; color: #243c34;">${{ invoice.gst_amount|floatformat:2 }}</td>
+                </tr>
+                <tr>
                     <td width="42%" style="
                         padding: 15px 18px;
                         font-family: Arial, Helvetica, sans-serif;

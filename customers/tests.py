@@ -9,6 +9,20 @@ from .services import resolve_customer
 
 
 class CustomerServiceTests(TestCase):
+	def test_full_address_includes_legacy_suburb_without_discarding_it(self):
+		customer = Customer.objects.create(
+			full_name="Address Customer",
+			email="address@example.com",
+			phone="0400",
+			address="12 King Street",
+			suburb_postcode="Adelaide 5000",
+		)
+
+		self.assertEqual(
+			customer.full_address,
+			"12 King Street, Adelaide 5000",
+		)
+
 	def test_authenticated_customer_takes_precedence(self):
 		user = User.objects.create_user("customer", password="password")
 		customer = Customer.objects.create(

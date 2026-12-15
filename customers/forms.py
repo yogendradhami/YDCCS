@@ -14,7 +14,6 @@ class CustomerForm(forms.ModelForm):
             "phone",
             "address",
             "property_type",
-            "suburb_postcode",
             "notes",
             "jobs_completed",
             "total_revenue",
@@ -27,13 +26,16 @@ class CustomerForm(forms.ModelForm):
             "phone": forms.TextInput(attrs={"class": "form-control"}),
             "address": forms.TextInput(attrs={"class": "form-control"}),
             "property_type": forms.TextInput(attrs={"class": "form-control"}),
-            "suburb_postcode": forms.TextInput(attrs={"class": "form-control"}),
             "notes": forms.Textarea(attrs={"class": "form-control", "rows": 4}),
             "jobs_completed": forms.NumberInput(attrs={"class": "form-control"}),
             "total_revenue": forms.NumberInput(
                 attrs={"class": "form-control", "step": "0.01"}
             ),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["address"].label = "Full address"
 
 
 class MarketingSignupForm(forms.Form):

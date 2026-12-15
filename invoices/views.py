@@ -311,18 +311,26 @@ def create_invoice(request):
                 work_orders = []
 
             if work_orders:
+                invoice = form.save(commit=False)
+                invoice.amount = sum(
+                    (item["price"] for item in work_orders),
+                    Decimal("0.00"),
+                )
+                if not form.validate_discount_for_subtotal(invoice.amount):
+                    work_orders = []
+                else:
+                    invoice.discount_amount = invoice.calculate_discount_amount(
+                        invoice.amount
+                    )
+
+            if work_orders:
+                quoted_price = max(
+                    invoice.amount - invoice.discount_amount,
+                    Decimal("0.00"),
+                )
                 with transaction.atomic():
                     source_booking = Booking.objects.select_for_update().get(
                         pk=booking.pk
-                    )
-                    invoice = form.save(commit=False)
-                    invoice.amount = sum(
-                        (item["price"] for item in work_orders),
-                        Decimal("0.00"),
-                    )
-                    quoted_price = max(
-                        invoice.amount - invoice.discount_amount,
-                        Decimal("0.00"),
                     )
                     invoice.booking = create_booking_for_invoice(
                         source_booking,
@@ -622,8 +630,16 @@ def edit_invoice(request, invoice_id):
                         (item["price"] for item in work_orders),
                         Decimal("0.00"),
                     )
-                    updated_invoice.save()
-                    replace_invoice_work_orders(updated_invoice, work_orders)
+                    if form.validate_discount_for_subtotal(updated_invoice.amount):
+                        updated_invoice.discount_amount = (
+                            updated_invoice.calculate_discount_amount(
+                                updated_invoice.amount
+                            )
+                        )
+                        updated_invoice.save()
+                        replace_invoice_work_orders(updated_invoice, work_orders)
+                    else:
+                        updated_invoice = None
             else:
                 form.add_error(None, "Add at least one invoice work order.")
                 updated_invoice = None

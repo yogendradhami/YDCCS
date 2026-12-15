@@ -35,6 +35,30 @@ class QuoteRequestForm(forms.ModelForm):
         widget=forms.HiddenInput(),
     )
 
+    full_address = forms.CharField(
+        required=True,
+        max_length=255,
+        widget=forms.TextInput(
+            attrs={
+                "class": "form-control",
+                "placeholder": "Street address, suburb and postcode",
+                "autocomplete": "street-address",
+            }
+        ),
+    )
+    suburb_postcode = forms.CharField(
+        required=False,
+        widget=forms.HiddenInput(),
+    )
+    preferred_contact = forms.ChoiceField(
+        required=True,
+        choices=[
+            ("", "Choose how we should contact you"),
+            *QuoteRequest.PREFERRED_CONTACT_CHOICES,
+        ],
+        widget=forms.Select(attrs={"class": "form-control"}),
+    )
+
     g_recaptcha_response = forms.CharField(
         required=False,
         widget=forms.HiddenInput(),
@@ -64,7 +88,9 @@ class QuoteRequestForm(forms.ModelForm):
             "email",
             "phone",
             "property_type",
+            "full_address",
             "suburb_postcode",
+            "preferred_contact",
             "preferred_date",
             "message",
             "window_cleaning",
@@ -111,6 +137,13 @@ class QuoteRequestForm(forms.ModelForm):
                 attrs={
                     "class": "form-control",
                     "type": "date",
+                }
+            ),
+            "full_address": forms.TextInput(
+                attrs={
+                    "class": "form-control",
+                    "placeholder": "Street address, suburb and postcode",
+                    "autocomplete": "street-address",
                 }
             ),
             "message": forms.Textarea(
@@ -261,6 +294,29 @@ class QuickQuoteForm(forms.ModelForm):
     """Short lead-capture form for high-conversion website placements."""
 
     workflow_key = forms.CharField(required=False, widget=forms.HiddenInput())
+    full_address = forms.CharField(
+        required=True,
+        max_length=255,
+        widget=forms.TextInput(
+            attrs={
+                "class": "form-control",
+                "placeholder": "Street address, suburb and postcode",
+                "autocomplete": "street-address",
+            }
+        ),
+    )
+    suburb_postcode = forms.CharField(
+        required=False,
+        widget=forms.HiddenInput(),
+    )
+    preferred_contact = forms.ChoiceField(
+        required=True,
+        choices=[
+            ("", "Choose how we should contact you"),
+            *QuoteRequest.PREFERRED_CONTACT_CHOICES,
+        ],
+        widget=forms.Select(attrs={"class": "form-control"}),
+    )
     message = forms.CharField(
         required=False,
         max_length=2000,
@@ -317,7 +373,9 @@ class QuickQuoteForm(forms.ModelForm):
             "email",
             "phone",
             "property_type",
+            "full_address",
             "suburb_postcode",
+            "preferred_contact",
             "message",
         ]
         widgets = {
@@ -337,6 +395,14 @@ class QuickQuoteForm(forms.ModelForm):
                 "autocomplete": "tel",
             }),
             "property_type": forms.Select(attrs={
+                "class": "form-control",
+            }),
+            "full_address": forms.TextInput(attrs={
+                "class": "form-control",
+                "placeholder": "Street address, suburb and postcode",
+                "autocomplete": "street-address",
+            }),
+            "preferred_contact": forms.Select(attrs={
                 "class": "form-control",
             }),
             "suburb_postcode": forms.TextInput(attrs={

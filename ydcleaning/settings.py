@@ -315,7 +315,6 @@ MIDDLEWARE = [
     "core.middleware.SEOMiddleware",
 
     "security.middleware.SecurityAccessMiddleware",
-    "security.middleware.PublicEmailVerificationMiddleware",
     "induction.middleware.EmployeeInductionMiddleware",
 
     "django.contrib.messages.middleware.MessageMiddleware",

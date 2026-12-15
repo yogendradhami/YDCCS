@@ -48,9 +48,9 @@ Send invoice reminders, booking reminders and quote follow-up emails.
     <section class="workspace-panel">
         <header class="workspace-panel-header"><div><h2>Quote follow-ups</h2><p class="workspace-panel-note">Open quote requests that have been waiting for a response.</p></div><a class="workspace-button secondary" href="/dashboard/leads/">View leads</a></header>
         <div class="workspace-table-wrap"><table class="workspace-table">
-            <thead><tr><th>Customer</th><th>Email</th><th>Property</th><th>Suburb</th><th>Received</th><th>Action</th></tr></thead>
+            <thead><tr><th>Customer</th><th>Email</th><th>Property</th><th>Full address</th><th>Received</th><th>Action</th></tr></thead>
             <tbody>{% for quote in quote_followups %}
-                <tr><td><strong>{{ quote.name|default:"Customer" }}</strong></td><td>{{ quote.email|default:"No email" }}</td><td>{{ quote.property_type|default:"Not specified" }}</td><td>{{ quote.suburb_postcode|default:"Not specified" }}</td><td>{{ quote.created_at|date:"d M Y" }}</td><td><form method="post" action="{% url 'send_quote_followup' quote.id %}">{% csrf_token %}<button type="submit" class="workspace-button">Send follow-up</button></form></td></tr>
+                <tr><td><strong>{{ quote.name|default:"Customer" }}</strong></td><td>{{ quote.email|default:"No email" }}</td><td>{{ quote.property_type|default:"Not specified" }}</td><td>{{ quote.full_address|default:quote.suburb_postcode|default:"Not provided" }}</td><td>{{ quote.created_at|date:"d M Y" }}</td><td><form method="post" action="{% url 'send_quote_followup' quote.id %}">{% csrf_token %}<button type="submit" class="workspace-button">Send follow-up</button></form></td></tr>
             {% empty %}<tr><td class="workspace-empty" colspan="6">No quote follow-ups are due.</td></tr>{% endfor %}</tbody>
         </table></div>
     </section>

@@ -447,7 +447,7 @@ def generate_invoice_pdf(invoice, payment_url=None):
     ]
     totals = [
         [Paragraph("Subtotal", styles["TotalLabel"]), Paragraph(_format_money(invoice.amount), styles["TotalValue"])],
-        [Paragraph("Discount", styles["TotalLabel"]), Paragraph(_format_money(invoice.discount_amount), styles["TotalValue"])],
+        [Paragraph(invoice.discount_display_label, styles["TotalLabel"]), Paragraph(_format_money(invoice.discount_amount), styles["TotalValue"])],
         [Paragraph("GST", styles["TotalLabel"]), Paragraph(_format_money(invoice.gst_amount), styles["TotalValue"])],
         [Paragraph("Total", styles["GrandTotal"]), Paragraph(_format_money(invoice.total_amount), styles["GrandTotalRight"])],
     ]

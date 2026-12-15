@@ -45,6 +45,14 @@ class Customer(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     @property
+    def full_address(self):
+        return ", ".join(
+            value.strip()
+            for value in (self.address, self.suburb_postcode)
+            if value and value.strip()
+        )
+
+    @property
     def title_prefix(self):
         parts = (self.full_name or "").strip().split()
         if not parts:

@@ -533,11 +533,13 @@ def send_customer_quote_email(
     )
 
     suburb_postcode = _safe(
-        getattr(
-            quote,
-            "suburb_postcode",
-            None,
-        )
+        getattr(quote, "full_address", "")
+        or getattr(quote, "suburb_postcode", None)
+    )
+    preferred_contact = _safe(
+        quote.get_preferred_contact_display()
+        if hasattr(quote, "get_preferred_contact_display")
+        else "Email"
     )
 
     customer_message = _safe(
@@ -573,7 +575,8 @@ YOUR REQUEST
 ----------------------------------------
 Service: {resolved_service}
 Property Type: {property_type}
-Suburb / Postcode: {suburb_postcode}
+Full address: {suburb_postcode}
+Preferred contact: {preferred_contact}
 Preferred Date: {preferred_date}
 
 ADDITIONAL SERVICES
@@ -613,6 +616,7 @@ Thank you for choosing YD Commercial Cleaning Services.
         preferred_date=preferred_date,
         property_type=property_type,
         suburb_postcode=suburb_postcode,
+        preferred_contact=preferred_contact,
         customer_message=customer_message,
     )
 
@@ -637,6 +641,7 @@ def _customer_quote_email_html(
     preferred_date,
     property_type,
     suburb_postcode,
+    preferred_contact,
     customer_message,
 ):
     """
@@ -1110,7 +1115,7 @@ Property Type
     font-size:13px;
 ">
 
-Location
+Full address
 
 </td>
 
@@ -1129,6 +1134,15 @@ Location
 
 </td>
 
+</tr>
+
+<tr>
+<td style="padding:11px 0; border-bottom:1px solid {BORDER}; color:{TEXT_MUTED}; font-size:13px;">
+Preferred contact
+</td>
+<td align="right" style="padding:11px 0; border-bottom:1px solid {BORDER}; color:{TEXT_DARK}; font-size:14px;">
+{_escape(preferred_contact)}
+</td>
 </tr>
 
 
@@ -1590,11 +1604,13 @@ def send_admin_quote_email(
     )
 
     suburb_postcode = _safe(
-        getattr(
-            quote,
-            "suburb_postcode",
-            None,
-        )
+        getattr(quote, "full_address", "")
+        or getattr(quote, "suburb_postcode", None)
+    )
+    preferred_contact = _safe(
+        quote.get_preferred_contact_display()
+        if hasattr(quote, "get_preferred_contact_display")
+        else "Email"
     )
 
     customer_message = _safe(
@@ -1652,7 +1668,8 @@ JOB DETAILS
 ----------------------------------------
 Service: {resolved_service}
 Property Type: {property_type}
-Suburb / Postcode: {suburb_postcode}
+Full address: {suburb_postcode}
+Preferred contact: {preferred_contact}
 Preferred Date: {preferred_date}
 
 ADDITIONAL SERVICES
@@ -1692,6 +1709,7 @@ YD Commercial Cleaning Services
         preferred_date=preferred_date,
         property_type=property_type,
         suburb_postcode=suburb_postcode,
+        preferred_contact=preferred_contact,
         customer_message=customer_message,
         source=source,
         submission_time=submission_time,
@@ -1721,6 +1739,7 @@ def _admin_quote_email_html(
     preferred_date,
     property_type,
     suburb_postcode,
+    preferred_contact,
     customer_message,
     source,
     submission_time,
@@ -2360,7 +2379,7 @@ Property Type
     font-size:13px;
 ">
 
-Location
+Full address
 
 </td>
 
@@ -2378,6 +2397,15 @@ Location
 
 </td>
 
+</tr>
+
+<tr>
+<td style="padding:10px 0; border-bottom:1px solid {BORDER}; color:{TEXT_MUTED}; font-size:13px;">
+Preferred contact
+</td>
+<td align="right" style="padding:10px 0; border-bottom:1px solid {BORDER}; font-size:14px;">
+{_escape(preferred_contact)}
+</td>
 </tr>
 
 

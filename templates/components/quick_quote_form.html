@@ -38,7 +38,7 @@
             <div class="yd-quick-quote__feedback" id="{{ form_id|default:'quick-quote' }}-feedback" aria-live="polite" role="status"{% if not quick_quote_message %} hidden{% endif %} data-status="{{ quick_quote_message_status }}">{{ quick_quote_message }}</div>
             <div class="yd-quick-quote__errors" data-error-for="__all__" role="alert">{{ quick_quote_form.non_field_errors }}</div>
             {% if preset_service %}<input type="hidden" name="service" value="{{ preset_service }}"><span class="yd-quick-quote__field-error" data-error-for="service">{{ quick_quote_form.service.errors }}</span>{% else %}<label for="{{ quick_quote_form.service.id_for_label }}"><span>Cleaning service</span>{{ quick_quote_form.service }}<span class="yd-quick-quote__field-error" data-error-for="service">{{ quick_quote_form.service.errors }}</span></label>{% endif %}
-            {% if preset_location %}<input type="hidden" name="suburb_postcode" value="{{ preset_location }}"><span class="yd-quick-quote__field-error" data-error-for="suburb_postcode">{{ quick_quote_form.suburb_postcode.errors }}</span>{% else %}<label for="{{ quick_quote_form.suburb_postcode.id_for_label }}"><span>Suburb / postcode</span>{{ quick_quote_form.suburb_postcode }}<span class="yd-quick-quote__field-error" data-error-for="suburb_postcode">{{ quick_quote_form.suburb_postcode.errors }}</span></label>{% endif %}
+            {% if preset_location %}<input type="hidden" name="suburb_postcode" value="{{ preset_location }}">{% else %}{{ quick_quote_form.suburb_postcode }}{% endif %}
 
             <div class="yd-quick-quote__fields">
                 <label for="{{ quick_quote_form.name.id_for_label }}">
@@ -60,6 +60,16 @@
                     <span>Property type</span>
                     {{ quick_quote_form.property_type }}
                     <span class="yd-quick-quote__field-error" data-error-for="property_type">{{ quick_quote_form.property_type.errors }}</span>
+                </label>
+                <label for="{{ quick_quote_form.full_address.id_for_label }}">
+                    <span>Full address</span>
+                    {{ quick_quote_form.full_address }}
+                    <span class="yd-quick-quote__field-error" data-error-for="full_address">{{ quick_quote_form.full_address.errors }}</span>
+                </label>
+                <label for="{{ quick_quote_form.preferred_contact.id_for_label }}">
+                    <span>Preferred contact method</span>
+                    {{ quick_quote_form.preferred_contact }}
+                    <span class="yd-quick-quote__field-error" data-error-for="preferred_contact">{{ quick_quote_form.preferred_contact.errors }}</span>
                 </label>
             </div>
 

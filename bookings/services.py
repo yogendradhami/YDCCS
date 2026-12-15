@@ -119,8 +119,8 @@ def create_booking(*, customer=None, service_type, booking_date, booking_time, a
     )
     if not isinstance(booking_date, date) or not isinstance(booking_time, time):
         raise ValueError("A valid booking date and time are required.")
-    if not address or not suburb_postcode:
-        raise ValueError("Address and suburb/postcode are required.")
+    if not address:
+        raise ValueError("A full service address is required.")
     if assigned_employees and not trusted_assignment:
         raise ValueError("Employee assignment must come from trusted staff logic.")
     if any(not employee.active for employee in assigned_employees):

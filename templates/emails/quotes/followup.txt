@@ -16,7 +16,7 @@ Quote Reference: {{ quote_reference }}
 
 Property Type: {{ property_type }}
 
-Suburb / Postcode: {{ suburb_postcode }}
+Full address: {{ suburb_postcode }}
 
 Preferred Date: {{ preferred_date }}
 

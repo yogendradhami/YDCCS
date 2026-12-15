@@ -1113,8 +1113,7 @@ class PublicBookingWorkflowTests(TestCase):
             "service_type": "Office Cleaning",
             "booking_date": (timezone.localdate() + timedelta(days=5)).isoformat(),
             "booking_time": "10:00",
-            "address": "1 King Street",
-            "suburb_postcode": "Adelaide 5000",
+            "address": "1 King Street, Adelaide SA 5000",
             "notes": "Please call on arrival.",
         }
 
@@ -1126,6 +1125,7 @@ class PublicBookingWorkflowTests(TestCase):
         self.assertTrue(response.context["form"].is_bound is False)
         for field in ("name", "email", "phone", "workflow_key"):
             self.assertIn(field, response.context["form"].fields)
+        self.assertEqual(response.context["form"].fields["address"].label, "Full address")
 
     @patch("google_reviews.calendar_utils.create_or_update_booking_event")
     @patch("core.views.send_booking_request_email", return_value=True)
@@ -1147,6 +1147,7 @@ class PublicBookingWorkflowTests(TestCase):
         self.assertContains(second, "analytics-booking-success")
         self.assertEqual(Booking.objects.count(), 1)
         self.assertEqual(Customer.objects.count(), 1)
+        self.assertEqual(Booking.objects.get().suburb_postcode, "")
         send_email.assert_called_once()
         calendar_sync.assert_called_once()
 
