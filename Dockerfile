@@ -24,7 +24,6 @@ RUN CLOUDINARY_CLOUD_NAME=build-placeholder \
     CLOUDINARY_API_SECRET=build-placeholder \
     python manage.py collectstatic --noinput
 
-# Keep startup focused on binding the web port. Configure
-# `python manage.py migrate --noinput` as Render's pre-deploy command on a
-# paid web service before deploying schema changes.
-CMD ["sh", "-c", "exec daphne -b 0.0.0.0 -p ${PORT:-8000} ydcleaning.asgi:application"]
+# Apply pending schema migrations before serving requests. This supports
+# Render services that do not provide a separate pre-deploy command.
+CMD ["sh", "-c", "python manage.py migrate --noinput && exec daphne -b 0.0.0.0 -p ${PORT:-8000} ydcleaning.asgi:application"]
