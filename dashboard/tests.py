@@ -521,7 +521,18 @@ class DashboardBookingEmailTests(TestCase):
 			full_name="Booking Email Customer",
 			email="booking-customer@example.com",
 			phone="0400000000",
+			address="1 King Street",
+			suburb_postcode="Adelaide 5000",
 		)
+
+	def test_booking_form_includes_selected_customers_saved_profile(self):
+		response = self.client.get(reverse("add_booking"))
+
+		self.assertEqual(response.status_code, 200)
+		self.assertContains(response, 'id="booking-customer-profile-data"')
+		self.assertContains(response, "booking-customer@example.com")
+		self.assertContains(response, "1 King Street")
+		self.assertContains(response, "Adelaide 5000")
 
 	@patch("dashboard.views.create_or_update_booking_event")
 	@patch("rosters.services.sync_booking_roster", return_value=None)
@@ -595,6 +606,52 @@ class DashboardBookingEmailTests(TestCase):
 		self.assertEqual(mail.outbox, [])
 		messages = list(response.wsgi_request._messages)
 		self.assertTrue(any("skipped by choice" in str(message) for message in messages))
+
+	@patch("dashboard.views.create_or_update_booking_event")
+	@patch("rosters.services.sync_booking_roster", return_value=None)
+	def test_new_booking_emails_assigned_employee(
+		self,
+		_sync_roster,
+		_sync_company_calendar,
+	):
+		employee = Employee.objects.create(
+			full_name="Assigned Cleaner",
+			email="cleaner@example.com",
+			phone="0400000001",
+		)
+		response = self.client.post(
+			reverse("add_booking"),
+			{
+				"customer": self.customer.pk,
+				"service_type": "Office Cleaning",
+				"quoted_price": "125.00",
+				"booking_date": (date.today() + timedelta(days=3)).isoformat(),
+				"booking_time": "10:00",
+				"address": "1 King Street",
+				"suburb_postcode": "Adelaide 5000",
+				"assigned_employees": [str(employee.pk)],
+				"status": "pending",
+				"notes": "",
+				"work_orders-TOTAL_FORMS": "1",
+				"work_orders-INITIAL_FORMS": "0",
+				"work_orders-MIN_NUM_FORMS": "1",
+				"work_orders-MAX_NUM_FORMS": "1000",
+				"work_orders-0-service_type": "Office Cleaning",
+				"work_orders-0-price": "125.00",
+			},
+		)
+
+		self.assertEqual(response.status_code, 302)
+		employee_email = next(
+			email
+			for email in mail.outbox
+			if email.to == ["cleaner@example.com"]
+		)
+		self.assertIn("New cleaning job assigned", employee_email.subject)
+		self.assertIn("YD-B-", employee_email.body)
+		self.assertIn("Office Cleaning", employee_email.body)
+		self.assertTrue(employee_email.alternatives)
+		self.assertIn("View job details", employee_email.alternatives[0].content)
 
 class QuoteLeadManagementTests(TestCase):
     def setUp(self):
@@ -853,6 +910,29 @@ class BookingReassignmentFailureTests(TestCase):
             'type="checkbox"',
             str(response.context["form"]["assigned_employees"]),
         )
+
+    @override_settings(
+        EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    )
+    def test_booking_edit_emails_employee_when_newly_assigned(self):
+        self.new_employee.email = "new-cleaner@example.com"
+        self.new_employee.save(update_fields=["email"])
+        mail.outbox.clear()
+
+        with (
+            patch("dashboard.views.create_or_update_booking_event"),
+            patch("rosters.services.sync_booking_roster", return_value=None),
+            patch("dashboard.views.delete_roster_event", return_value=True),
+        ):
+            response = self._post_booking(
+                assigned_employee=str(self.new_employee.pk),
+            )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["new-cleaner@example.com"])
+        self.assertIn("New cleaning job assigned", mail.outbox[0].subject)
+        self.assertIn("YD-B-", mail.outbox[0].body)
 
     @patch("dashboard.views.create_or_update_booking_event")
     @patch("google_reviews.calendar_utils.create_or_update_roster_event")

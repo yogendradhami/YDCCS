@@ -131,6 +131,27 @@
     margin: 0;
 }
 
+.booking-editor-form .booking-customer-profile {
+    display: grid;
+    gap: 4px;
+    margin-top: 8px;
+    padding: 10px 12px;
+    border: 1px solid #dce9e7;
+    border-radius: 10px;
+    background: #f5faf9;
+    color: #536a73;
+    font-size: .76rem;
+    line-height: 1.5;
+}
+
+.booking-editor-form .booking-customer-profile[hidden] {
+    display: none;
+}
+
+.booking-editor-form .booking-customer-profile strong {
+    color: #263d4d;
+}
+
 .booking-editor-form .form-group:has(.booking-employee-dropdown) {
     position: relative;
     z-index: 1;

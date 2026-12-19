@@ -42,6 +42,49 @@ class CustomerServiceTests(TestCase):
 		self.assertEqual(resolved, customer)
 		self.assertFalse(created)
 
+	def test_existing_customer_details_are_refreshed_when_email_is_reused(self):
+		customer = Customer.objects.create(
+			full_name="Old Name",
+			email="customer@example.com",
+			phone="0400",
+			address="Old address",
+			property_type="House",
+			suburb_postcode="Old suburb",
+		)
+
+		resolved, created = resolve_customer(
+			email=" CUSTOMER@example.com ",
+			name="Updated Name",
+			phone="0412345678",
+			address="12 King Street",
+			property_type="Office",
+			suburb_postcode="Adelaide 5000",
+			create=True,
+		)
+
+		self.assertEqual(resolved.pk, customer.pk)
+		self.assertFalse(created)
+		self.assertEqual(resolved.full_name, "Updated Name")
+		self.assertEqual(resolved.phone, "0412345678")
+		self.assertEqual(resolved.address, "12 King Street")
+		self.assertEqual(resolved.property_type, "Office")
+		self.assertEqual(resolved.suburb_postcode, "Adelaide 5000")
+
+	def test_blank_customer_details_do_not_erase_existing_values(self):
+		customer = Customer.objects.create(
+			full_name="Existing Name",
+			email="customer@example.com",
+			phone="0400",
+			address="12 King Street",
+		)
+
+		resolved, _ = resolve_customer(email="customer@example.com")
+
+		self.assertEqual(resolved.pk, customer.pk)
+		self.assertEqual(resolved.full_name, "Existing Name")
+		self.assertEqual(resolved.phone, "0400")
+		self.assertEqual(resolved.address, "12 King Street")
+
 	def test_customer_is_created_only_when_requested(self):
 		resolved, created = resolve_customer(email="new@example.com")
 		self.assertIsNone(resolved)

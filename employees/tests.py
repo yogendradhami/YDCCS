@@ -7,7 +7,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from PIL import Image
 import io
 import tempfile
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 from datetime import date, time
 
 from core.test_utils import grant_dashboard_permissions
@@ -546,6 +546,41 @@ class EmployeePortalLayoutTests(TestCase):
 		)
 		connected_response = self.client.get(reverse("employee_dashboard"))
 		self.assertContains(connected_response, "Reconnect Google Calendar")
+
+	@patch(
+		"google_reviews.calendar_utils.sync_existing_rosters_for_employee",
+		return_value=(2, 0),
+	)
+	@patch("employees.views.get_employee_google_flow")
+	def test_google_calendar_callback_backfills_existing_rosters(
+		self,
+		flow_factory,
+		backfill_rosters,
+	):
+		self.client.force_login(self.user)
+		session = self.client.session
+		session["employee_google_oauth_state"] = "oauth-state"
+		session["employee_google_code_verifier"] = "code-verifier"
+		session["employee_google_id"] = self.employee.pk
+		session.save()
+
+		flow = MagicMock()
+		flow.credentials.token = "new-access-token"
+		flow.credentials.refresh_token = "new-refresh-token"
+		flow.credentials.id_token = {"email": "calendar@example.com"}
+		flow_factory.return_value = flow
+
+		response = self.client.get(
+			reverse("employee_google_callback"),
+			{"state": "oauth-state", "code": "authorization-code"},
+		)
+
+		self.assertEqual(response.status_code, 200)
+		self.assertContains(response, "2 scheduled shift(s) synced")
+		google_account = EmployeeGoogleAccount.objects.get(employee=self.employee)
+		self.assertEqual(google_account.email, "calendar@example.com")
+		self.assertEqual(google_account.refresh_token, "new-refresh-token")
+		backfill_rosters.assert_called_once_with(self.employee)
 
 	def test_employee_workspace_navigation_is_consistent_across_linked_pages(self):
 		booking = Booking.objects.create(

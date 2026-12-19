@@ -110,6 +110,7 @@ class ManualInvoiceEmailTests(TestCase):
         create_response = self.client.get(reverse("create_invoice"))
         self.assertContains(create_response, 'name="discount_type"')
         self.assertContains(create_response, 'name="discount_value"')
+        self.assertContains(create_response, 'name="gst_rate"')
 
         invoice = Invoice.objects.create(
             booking=self.booking,
@@ -124,6 +125,78 @@ class ManualInvoiceEmailTests(TestCase):
             edit_response.context["form"].initial["discount_value"],
             Decimal("15.00"),
         )
+
+    def test_custom_gst_rate_is_applied_and_displayed(self):
+        response = self.client.post(
+            reverse("create_invoice"),
+            {
+                **self.form_data,
+                "gst_rate": "7.50",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302, response.content[:500])
+        invoice = Invoice.objects.get()
+        self.assertEqual(invoice.gst_rate, Decimal("7.50"))
+        self.assertEqual(invoice.gst_amount, Decimal("18.75"))
+        self.assertEqual(invoice.total_amount, Decimal("268.75"))
+        self.assertEqual(invoice.gst_display_label, "GST (7.5%)")
+
+        detail = self.client.get(reverse("invoice_detail", args=[invoice.pk]))
+        self.assertContains(detail, "GST (7.5%)")
+
+        pdf = generate_invoice_pdf(invoice)
+        pdf_text = " ".join(
+            page.get_text()
+            for page in fitz.open(stream=pdf.getvalue(), filetype="pdf")
+        )
+        self.assertIn("GST (7.5%)", pdf_text)
+
+    def test_invoice_edit_updates_gst_rate_and_recalculates_totals(self):
+        invoice = Invoice.objects.create(
+            booking=self.booking,
+            amount=Decimal("250.00"),
+        )
+
+        response = self.client.post(
+            reverse("edit_invoice", args=[invoice.pk]),
+            {
+                **self.form_data,
+                "gst_rate": "5.00",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302, response.content[:500])
+        invoice.refresh_from_db()
+        self.assertEqual(invoice.gst_rate, Decimal("5.00"))
+        self.assertEqual(invoice.gst_amount, Decimal("12.50"))
+        self.assertEqual(invoice.total_amount, Decimal("262.50"))
+
+    def test_gst_rate_cannot_exceed_one_hundred_percent(self):
+        response = self.client.post(
+            reverse("create_invoice"),
+            {
+                **self.form_data,
+                "gst_rate": "100.01",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(Invoice.objects.count(), 0)
+        self.assertContains(response, "Ensure this value is less than or equal to 100.00.")
+
+    def test_submitted_blank_gst_rate_is_rejected(self):
+        response = self.client.post(
+            reverse("create_invoice"),
+            {
+                **self.form_data,
+                "gst_rate": "",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(Invoice.objects.count(), 0)
+        self.assertContains(response, "Enter a GST rate.")
 
     def test_manual_invoice_supports_fixed_discount(self):
         response = self.client.post(

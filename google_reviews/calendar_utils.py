@@ -2,9 +2,11 @@ import base64
 import hashlib
 import logging
 from datetime import datetime, timedelta, timezone as datetime_timezone
+from zoneinfo import ZoneInfo
 
 from django.conf import settings
 from django.utils import timezone
+from google.auth.exceptions import RefreshError
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
@@ -22,6 +24,10 @@ class CalendarServiceUnavailable(RuntimeError):
 
 
 class CalendarNotConfigured(RuntimeError):
+    pass
+
+
+class CalendarReauthorizationRequired(CalendarNotConfigured):
     pass
 
 
@@ -44,9 +50,17 @@ EMPLOYEE_GOOGLE_SCOPES = [
     "https://www.googleapis.com/auth/calendar",
 ]
 
+GOOGLE_CALENDAR_TIME_ZONE = "Australia/Adelaide"
+
 COMPANY_GOOGLE_SCOPES = [
     "https://www.googleapis.com/auth/calendar",
 ]
+
+
+def _calendar_datetime(day, clock_time):
+    return datetime.combine(day, clock_time).replace(
+        tzinfo=ZoneInfo(GOOGLE_CALENDAR_TIME_ZONE)
+    )
 
 
 def get_company_google_calendar_service():
@@ -73,7 +87,16 @@ def get_company_google_calendar_service():
                 "Reconnect the company Google account."
             )
 
-        credentials.refresh(Request())
+        try:
+            credentials.refresh(Request())
+        except RefreshError as exc:
+            logger.warning(
+                "Company Google Calendar token was rejected; reconnect is required."
+            )
+            raise CalendarReauthorizationRequired(
+                "The company Google Calendar authorization was rejected or expired. "
+                "Reconnect the company Google account."
+            ) from exc
         google_account.access_token = credentials.token
         if credentials.refresh_token:
             google_account.refresh_token = credentials.refresh_token
@@ -118,7 +141,17 @@ def get_employee_google_calendar_service(employee):
                 f"Employee {employee.pk}'s Google Calendar access expired "
                 "without a refresh token. Reconnect Google Calendar."
             )
-        credentials.refresh(Request())
+        try:
+            credentials.refresh(Request())
+        except RefreshError as exc:
+            logger.warning(
+                "Employee %s Google Calendar token was rejected; reconnect is required.",
+                employee.pk,
+            )
+            raise CalendarReauthorizationRequired(
+                f"Employee {employee.pk}'s Google Calendar authorization was rejected "
+                "or expired. Reconnect Google Calendar from the employee portal."
+            ) from exc
 
         google_account.access_token = credentials.token
         if credentials.refresh_token:
@@ -225,13 +258,13 @@ def create_or_update_booking_event(booking, *, service=None):
         start_time = roster.start_time
         end_time = roster.end_time
 
-    start_datetime = datetime.combine(
+    start_datetime = _calendar_datetime(
         booking.booking_date,
         start_time,
     )
 
     if end_time:
-        end_datetime = datetime.combine(
+        end_datetime = _calendar_datetime(
             booking.booking_date,
             end_time,
         )
@@ -265,11 +298,11 @@ def create_or_update_booking_event(booking, *, service=None):
         ),
         "start": {
             "dateTime": start_datetime.isoformat(),
-            "timeZone": "Australia/Adelaide",
+            "timeZone": GOOGLE_CALENDAR_TIME_ZONE,
         },
         "end": {
             "dateTime": end_datetime.isoformat(),
-            "timeZone": "Australia/Adelaide",
+            "timeZone": GOOGLE_CALENDAR_TIME_ZONE,
         },
     }
 
@@ -292,7 +325,7 @@ def create_or_update_booking_event(booking, *, service=None):
 
 
 
-def create_or_update_roster_event(roster):
+def create_or_update_roster_event(roster, *, service=None):
     """
     Create or update a roster event in the assigned employee's
     Google Calendar.
@@ -305,7 +338,8 @@ def create_or_update_roster_event(roster):
             f"Roster {roster.pk} has no assigned employee for Calendar sync."
         )
 
-    service = get_employee_google_calendar_service(employee)
+    if service is None:
+        service = get_employee_google_calendar_service(employee)
 
     if not service:
         raise CalendarNotConfigured(
@@ -318,12 +352,12 @@ def create_or_update_roster_event(roster):
     customer_phone = customer.phone if customer else "Not provided"
     customer_email = customer.email if customer else "Not provided"
 
-    start_datetime = datetime.combine(
+    start_datetime = _calendar_datetime(
         roster.shift_date,
         roster.start_time,
     )
 
-    end_datetime = datetime.combine(
+    end_datetime = _calendar_datetime(
         roster.shift_date,
         roster.end_time,
     )
@@ -356,11 +390,11 @@ def create_or_update_roster_event(roster):
         ),
         "start": {
             "dateTime": start_datetime.isoformat(),
-            "timeZone": "Australia/Adelaide",
+            "timeZone": GOOGLE_CALENDAR_TIME_ZONE,
         },
         "end": {
             "dateTime": end_datetime.isoformat(),
-            "timeZone": "Australia/Adelaide",
+            "timeZone": GOOGLE_CALENDAR_TIME_ZONE,
         },
     }
 
@@ -465,6 +499,43 @@ def sync_existing_bookings_to_company_calendar():
             logger.exception(
                 "Could not sync booking %s to the company Google Calendar.",
                 booking.pk,
+            )
+        else:
+            synced_count += 1
+
+    return synced_count, failed_count
+
+
+def sync_existing_rosters_for_employee(employee):
+    """Backfill scheduled roster events after an employee reconnects Google."""
+    service = get_employee_google_calendar_service(employee)
+    if service is None:
+        raise CalendarNotConfigured(
+            f"Google Calendar is not configured for employee {employee.pk}."
+        )
+
+    from rosters.models import Roster
+
+    synced_count = 0
+    failed_count = 0
+    rosters = (
+        Roster.objects.filter(employee=employee, status="scheduled")
+        .select_related("employee", "booking", "booking__customer")
+        .order_by("shift_date", "start_time", "pk")
+    )
+    for roster in rosters:
+        try:
+            event = create_or_update_roster_event(roster, service=service)
+            if event is None:
+                raise CalendarServiceUnavailable(
+                    "Google Calendar did not return an event for the roster."
+                )
+        except Exception:
+            failed_count += 1
+            logger.exception(
+                "Could not sync roster %s for employee %s to Google Calendar.",
+                roster.pk,
+                employee.pk,
             )
         else:
             synced_count += 1

@@ -5,6 +5,7 @@
 
 from decimal import Decimal, ROUND_HALF_UP
 
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models, transaction
 from django.db.models import Sum
 from django.utils import timezone
@@ -60,6 +61,16 @@ class Invoice(models.Model):
         null=True,
         blank=True,
         default=None,
+    )
+
+    gst_rate = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        default=Decimal("10.00"),
+        validators=[
+            MinValueValidator(Decimal("0.00")),
+            MaxValueValidator(Decimal("100.00")),
+        ],
     )
 
     gst_amount = models.DecimalField(
@@ -122,6 +133,11 @@ class Invoice(models.Model):
             return "Discount (fixed amount)"
         return "Discount"
 
+    @property
+    def gst_display_label(self):
+        value = format(self.gst_rate.normalize(), "f")
+        return f"GST ({value}%)"
+
     def save(self, *args, **kwargs):
         if kwargs.get("update_fields") is not None:
             update_fields = set(kwargs["update_fields"])
@@ -130,6 +146,7 @@ class Invoice(models.Model):
                 "discount_amount",
                 "discount_type",
                 "discount_value",
+                "gst_rate",
             }:
                 kwargs["update_fields"] = update_fields | {
                     "discount_amount",
@@ -184,8 +201,6 @@ class Invoice(models.Model):
         if not self.due_date:
             self.due_date = self.issue_date + timezone.timedelta(days=14)
 
-        gst_rate = Decimal("0.10")
-
         if self.discount_value is not None:
             self.discount_amount = self.calculate_discount_amount()
 
@@ -194,8 +209,13 @@ class Invoice(models.Model):
         if taxable_amount < 0:
             taxable_amount = Decimal("0.00")
 
-        self.gst_amount = taxable_amount * gst_rate
-        self.total_amount = taxable_amount + self.gst_amount
+        self.gst_amount = (
+            taxable_amount * self.gst_rate / Decimal("100")
+        ).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        self.total_amount = (taxable_amount + self.gst_amount).quantize(
+            Decimal("0.01"),
+            rounding=ROUND_HALF_UP,
+        )
 
         today = timezone.now().date()
 

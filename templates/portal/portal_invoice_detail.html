@@ -329,7 +329,7 @@ Invoice {{ invoice.invoice_number }} | YD Commercial Cleaning Services
                 </div>  
 
                 <div class="invoice-total-row">
-                    <span>GST 10%:</span>
+                    <span>{{ invoice.gst_display_label }}:</span>
                     <strong>${{ invoice.gst_amount|floatformat:2 }}</strong>
                 </div>
 

@@ -1,0 +1,42 @@
+JOB ASSIGNMENT
+YD COMMERCIAL CLEANING SERVICES
+
+Hi {{ employee.full_name }},
+
+A new cleaning job has been assigned to you. Please review the schedule and job details below.
+
+BOOKING DETAILS
+---------------
+
+Booking reference:
+YD-B-{{ booking.id|stringformat:"05d" }}
+
+Service:
+{{ booking.service_type }}
+
+Date:
+{{ booking.booking_date|date:"l, d F Y" }}
+
+Time:
+{{ booking.booking_time|time:"g:i A" }}
+
+Address:
+{{ booking.address }}{% if booking.suburb_postcode %}, {{ booking.suburb_postcode }}{% endif %}
+
+Customer:
+{% if customer %}{{ customer.full_name }}{% else %}Not provided{% endif %}
+
+Customer phone:
+{% if customer and customer.phone %}{{ customer.phone }}{% else %}Not provided{% endif %}
+
+{% if booking.notes %}
+Job notes:
+{{ booking.notes }}
+{% endif %}
+
+View job details:
+{{ job_url }}
+
+Kind regards,
+
+YD Commercial Cleaning Services

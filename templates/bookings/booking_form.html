@@ -52,6 +52,7 @@ Create or update cleaning job bookings for YD Commercial Cleaning Services.
             <div class="form-group">
                 <label>Customer (Optional)</label>
                 {{ form.customer }}
+                <div id="booking-customer-profile" class="booking-customer-profile" aria-live="polite" hidden></div>
                 <div class="text-danger">{{ form.customer.errors }}</div>
             </div>
 
@@ -218,8 +219,84 @@ Create or update cleaning job bookings for YD Commercial Cleaning Services.
 
 </section>
 
+{{ customer_profile_data|json_script:"booking-customer-profile-data" }}
 <script>
 (() => {
+    const customerSelect = document.getElementById("id_customer");
+    const customerProfileElement = document.getElementById("booking-customer-profile");
+    const customerProfileDataElement = document.getElementById("booking-customer-profile-data");
+    const customerProfiles = JSON.parse(customerProfileDataElement?.textContent || "{}");
+    const jobAddressInput = document.getElementById("id_address");
+    const suburbPostcodeInput = document.getElementById("id_suburb_postcode");
+    const isEdit = {% if is_edit %}true{% else %}false{% endif %};
+
+    if (customerSelect && customerProfileElement) {
+        let lastAutofilledAddress = null;
+        let lastAutofilledSuburbPostcode = null;
+
+        const updatePrefilledField = (field, value, previousValue) => {
+            const nextValue = value || "";
+            if (nextValue) {
+                field.value = nextValue;
+            } else if (previousValue !== null && field.value === previousValue) {
+                field.value = "";
+            }
+            return nextValue;
+        };
+
+        const showCustomerProfile = (populateJobAddress = false) => {
+            const profile = customerProfiles[customerSelect.value];
+            customerProfileElement.replaceChildren();
+            if (!profile) {
+                customerProfileElement.hidden = true;
+                return;
+            }
+
+            const details = [
+                ["Email", profile.email],
+                ["Phone", profile.phone],
+                [
+                    "Saved address",
+                    [profile.address, profile.suburb_postcode]
+                        .filter(Boolean)
+                        .join(", "),
+                ],
+                ["Property type", profile.property_type],
+            ].filter(([, value]) => value);
+
+            details.forEach(([label, value]) => {
+                const item = document.createElement("span");
+                const name = document.createElement("strong");
+                name.textContent = `${label}: `;
+                item.append(name, document.createTextNode(value));
+                customerProfileElement.append(item);
+            });
+            customerProfileElement.hidden = details.length === 0;
+
+            if (populateJobAddress && jobAddressInput) {
+                lastAutofilledAddress = updatePrefilledField(
+                    jobAddressInput,
+                    profile.address,
+                    lastAutofilledAddress
+                );
+                if (suburbPostcodeInput) {
+                    lastAutofilledSuburbPostcode = updatePrefilledField(
+                        suburbPostcodeInput,
+                        profile.suburb_postcode,
+                        lastAutofilledSuburbPostcode
+                    );
+                }
+            }
+        };
+
+        showCustomerProfile(
+            !isEdit && !jobAddressInput?.value.trim()
+        );
+        customerSelect.addEventListener("change", () => {
+            showCustomerProfile(true);
+        });
+    }
+
     const employeeDropdown = document.querySelector(".booking-employee-dropdown");
     if (employeeDropdown) {
         const employeeOptions = employeeDropdown.querySelector(".booking-employee-options");

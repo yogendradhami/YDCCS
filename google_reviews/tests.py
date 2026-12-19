@@ -19,7 +19,6 @@ from django.test import RequestFactory, TestCase
 from django.urls import reverse
 
 from django.utils import timezone
-
 from google.auth.exceptions import RefreshError
 
 from google.oauth2.credentials import Credentials
@@ -85,17 +84,13 @@ from googleapiclient.errors import HttpError
 
 
 from google_reviews.calendar_utils import (
-
+    CalendarReauthorizationRequired,
     CalendarNotConfigured,
-
     CalendarServiceUnavailable,
-
     create_or_update_booking_event,
-
     create_or_update_roster_event,
-
     sync_existing_bookings_to_company_calendar,
-
+    sync_existing_rosters_for_employee,
 )
 
 from google_reviews.views import _parse_google_datetime
@@ -2346,6 +2341,78 @@ class CalendarDeleteRetryTests(TestCase):
 
                 create_or_update_booking_event(self.booking)
 
+    @patch("google_reviews.calendar_utils.Request")
+    @patch("google_reviews.calendar_utils.Credentials")
+    def test_employee_invalid_grant_requires_calendar_reauthorization(
+        self,
+        credentials_factory,
+        _google_request,
+    ):
+        EmployeeGoogleAccount.objects.create(
+            employee=self.employee,
+            access_token="expired-access-token",
+            refresh_token="revoked-refresh-token",
+        )
+        credentials = MagicMock()
+        credentials.expired = True
+        credentials.refresh_token = "revoked-refresh-token"
+        credentials.refresh.side_effect = RefreshError("invalid_grant")
+        credentials_factory.return_value = credentials
+
+        with self.assertRaisesRegex(
+            CalendarReauthorizationRequired,
+            "Reconnect Google Calendar",
+        ):
+            from google_reviews.calendar_utils import (
+                get_employee_google_calendar_service,
+            )
+
+            get_employee_google_calendar_service(self.employee)
+
+    @patch("google_reviews.calendar_utils.Request")
+    @patch("google_reviews.calendar_utils.Credentials")
+    def test_company_invalid_grant_requires_calendar_reauthorization(
+        self,
+        credentials_factory,
+        _google_request,
+    ):
+        GoogleAccount.objects.create(
+            access_token="expired-access-token",
+            refresh_token="revoked-refresh-token",
+        )
+        credentials = MagicMock()
+        credentials.expired = True
+        credentials.refresh_token = "revoked-refresh-token"
+        credentials.refresh.side_effect = RefreshError("invalid_grant")
+        credentials_factory.return_value = credentials
+
+        with self.assertRaisesRegex(
+            CalendarReauthorizationRequired,
+            "Reconnect the company Google account",
+        ):
+            from google_reviews.calendar_utils import (
+                get_company_google_calendar_service,
+            )
+
+            get_company_google_calendar_service()
+
+    def test_employee_reconnect_backfills_scheduled_rosters(self):
+        service = MagicMock()
+
+        with (
+            patch(
+                "google_reviews.calendar_utils.get_employee_google_calendar_service",
+                return_value=service,
+            ),
+            patch(
+                "google_reviews.calendar_utils.create_or_update_roster_event",
+                return_value={"id": "roster-event"},
+            ) as sync_roster,
+        ):
+            result = sync_existing_rosters_for_employee(self.employee)
+
+        self.assertEqual(result, (1, 0))
+        sync_roster.assert_called_once_with(self.roster, service=service)
 
 
     @patch("google_reviews.calendar_utils.Request")
@@ -2421,16 +2488,16 @@ class CalendarDeleteRetryTests(TestCase):
 
 
     def test_company_calendar_sync_creates_event_for_unassigned_booking(self):
-
         self.booking.status = "cancelled"
 
         self.booking.save(update_fields=["status"])
 
+        past_booking_date = timezone.localdate() - timedelta(days=180)
         booking = Booking.objects.create(
 
             service_type="Office Cleaning",
 
-            booking_date=timezone.localdate(),
+            booking_date=past_booking_date,
 
             booking_time=timezone.localtime().time().replace(second=0, microsecond=0),
 
@@ -2481,6 +2548,15 @@ class CalendarDeleteRetryTests(TestCase):
         self.assertEqual(insert_call.kwargs["calendarId"], "primary")
 
         self.assertIn("Employee: Unassigned", insert_call.kwargs["body"]["description"])
+        self.assertEqual(
+            insert_call.kwargs["body"]["start"]["dateTime"],
+            datetime.combine(
+                past_booking_date,
+                booking.booking_time,
+            )
+            .replace(tzinfo=ZoneInfo("Australia/Adelaide"))
+            .isoformat(),
+        )
 
 
 

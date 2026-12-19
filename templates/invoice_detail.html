@@ -484,7 +484,7 @@ body { background: #edf2f2; color: var(--invoice-ink); font-family: "Avenir Next
                 </div>  
 
                 <div class="invoice-total-row">
-                    <span>GST 10%:</span>
+                    <span>{{ invoice.gst_display_label }}:</span>
                     <strong>${{ invoice.gst_amount|floatformat:2 }}</strong>
                 </div>
 

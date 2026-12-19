@@ -394,10 +394,48 @@ def employee_google_callback(request):
 
         request.session.save()
 
+        from google_reviews.calendar_utils import (
+            CalendarReauthorizationRequired,
+            sync_existing_rosters_for_employee,
+        )
+
+        try:
+            synced_count, failed_count = sync_existing_rosters_for_employee(employee)
+        except CalendarReauthorizationRequired:
+            logger.warning(
+                "Employee %s reconnected Google Calendar, but its credentials "
+                "were rejected during roster backfill.",
+                employee.pk,
+            )
+            return HttpResponse(
+                """
+                <h2>Google Calendar connection needs attention</h2>
+                <p>Google rejected the calendar authorization while syncing your schedule.
+                Please reconnect Google Calendar from your employee dashboard.</p>
+                <a href="/employee/dashboard/">Return to Employee Dashboard</a>
+                """
+            )
+        except Exception:
+            logger.exception(
+                "Employee %s reconnected Google Calendar, but roster backfill failed.",
+                employee.pk,
+            )
+            return HttpResponse(
+                f"""
+                <h2>Google Calendar connected</h2>
+                <p>Google Calendar has been connected for {employee.full_name}, but
+                some roster events could not be synchronized. Check the application
+                logs or reconnect from your employee dashboard to retry.</p>
+                <a href="/employee/dashboard/">Return to Employee Dashboard</a>
+                """
+            )
+
         return HttpResponse(
             f"""
             <h2>✅ Google Calendar connected</h2>
             <p>Google Calendar has been connected for {employee.full_name}.</p>
+            <p>{synced_count} scheduled shift(s) synced to Google Calendar.</p>
+            <p>{failed_count} shift(s) could not be synced.</p>
             <a href="/employee/dashboard/">Return to Employee Dashboard</a>
             """
         )

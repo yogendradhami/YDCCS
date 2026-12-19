@@ -74,6 +74,7 @@ from gallery.upload_services import (
     save_verified_gallery_uploads,
 )
 from google_reviews.calendar_utils import (
+    CalendarNotConfigured,
     create_or_update_booking_event,
     delete_booking_event,
     delete_roster_event,
@@ -1275,6 +1276,7 @@ def add_booking(request):
         {
             "form": form,
             "work_order_formset": work_order_formset,
+            "customer_profile_data": _booking_customer_profile_data(),
             "page_title": "Add New Booking",
             "button_text": "Save Booking",
             "is_edit": False,
@@ -1282,6 +1284,21 @@ def add_booking(request):
             "notify_company_notification": send_company_notification,
         },
     )
+
+
+def _booking_customer_profile_data():
+    return {
+        str(customer["id"]): customer
+        for customer in Customer.objects.values(
+            "id",
+            "full_name",
+            "email",
+            "phone",
+            "address",
+            "suburb_postcode",
+            "property_type",
+        )
+    }
 
 
 def _finish_new_booking(
@@ -1315,11 +1332,24 @@ def _finish_new_booking(
         messages.warning(
             request,
             "Booking saved, but the employee schedule could not be synced. "
-            "Check the employee's Google Calendar connection and application logs.",
+            "Reconnect the assigned employee's Google Calendar from the employee "
+            "portal, then retry the booking sync.",
         )
 
     try:
         create_or_update_booking_event(booking)
+    except CalendarNotConfigured:
+        logger.warning(
+            "Company Google Calendar is not configured or needs reconnection "
+            "for booking %s.",
+            booking.pk,
+        )
+        messages.warning(
+            request,
+            "Booking saved, but company Google Calendar could not sync it. "
+            "Reconnect the company Google account at "
+            f"{reverse('google_connect')} to retry existing bookings.",
+        )
     except Exception:
         logger.exception("Google Calendar sync failed for new booking %s.", booking.pk)
         messages.warning(
@@ -1359,6 +1389,19 @@ def _finish_new_booking(
             request,
             "Company booking notification email skipped by choice.",
         )
+
+    for employee in booking.assigned_employees.select_related("user"):
+        if send_employee_booking_assigned_email(request, booking, employee):
+            messages.success(
+                request,
+                f"Job assignment emailed to {employee.full_name}.",
+            )
+        else:
+            messages.warning(
+                request,
+                f"Booking was created, but the assignment email to "
+                f"{employee.full_name} could not be sent.",
+            )
 
     if roster_sync_succeeded:
         for employee in booking.assigned_employees.select_related("user"):
@@ -1639,6 +1682,85 @@ def send_booking_confirmation_email(request, booking, old_status=None):
             "Booking status email was sent, but activity logging "
             "failed for booking %s.",
             booking.id,
+        )
+
+    return True
+
+
+def send_employee_booking_assigned_email(request, booking, employee):
+    """Send an assigned employee the branded details for their new job."""
+    employee_email = employee.email.strip()
+    if not employee_email and employee.user_id:
+        employee_email = employee.user.email.strip()
+    if not employee_email:
+        logger.warning(
+            "Booking assignment email not sent: employee %s has no email address. "
+            "Booking=%s",
+            employee.pk,
+            booking.pk,
+        )
+        return False
+
+    customer = booking.customer
+    subject = f"New cleaning job assigned — YD-B-{booking.pk:05d}"
+    email_context = {
+        "employee": employee,
+        "booking": booking,
+        "customer": customer,
+        "job_url": (
+            f"{settings.SITE_URL.rstrip('/')}/employee/jobs/{booking.pk}/"
+        ),
+    }
+
+    try:
+        text_body = render_to_string(
+            "emails/bookings/employee_assignment.txt",
+            email_context,
+        )
+        html_body = render_to_string(
+            "emails/bookings/employee_assignment.html",
+            email_context,
+        )
+        email = EmailMultiAlternatives(
+            subject=subject,
+            body=text_body,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            to=[employee_email],
+        )
+        email.attach_alternative(html_body, "text/html")
+        sent_count = email.send(fail_silently=False)
+    except Exception:
+        logger.exception(
+            "Booking assignment email failed for employee %s and booking %s.",
+            employee.pk,
+            booking.pk,
+        )
+        return False
+
+    if not sent_count:
+        logger.error(
+            "Booking assignment email returned no successful sends. "
+            "Employee=%s booking=%s",
+            employee.pk,
+            booking.pk,
+        )
+        return False
+
+    try:
+        EmailLog.objects.create(
+            sent_by=request.user,
+            email_type="system",
+            recipient_name=employee.full_name,
+            recipient_email=employee_email,
+            subject=subject,
+            related_object=f"Booking #{booking.pk}",
+        )
+    except Exception:
+        logger.exception(
+            "Booking assignment email was sent, but EmailLog creation failed "
+            "for employee %s and booking %s.",
+            employee.pk,
+            booking.pk,
         )
 
     return True
@@ -2140,6 +2262,7 @@ def edit_booking(request, booking_id):
                         {
                             "form": form,
                             "work_order_formset": work_order_formset,
+                            "customer_profile_data": _booking_customer_profile_data(),
                             "page_title": "Edit Booking",
                             "button_text": "Update Booking",
                             "is_edit": True,
@@ -2184,6 +2307,27 @@ def edit_booking(request, booking_id):
                             notification_type="booking",
                             link=f"/portal/bookings/{updated_booking.pk}/",
                         )
+                if reassignment_requested:
+                    for assigned_employee in updated_booking.assigned_employees.filter(
+                        pk__in=newly_assigned_employee_ids
+                    ).select_related("user"):
+                        if send_employee_booking_assigned_email(
+                            request,
+                            updated_booking,
+                            assigned_employee,
+                        ):
+                            messages.success(
+                                request,
+                                f"Job assignment emailed to "
+                                f"{assigned_employee.full_name}.",
+                            )
+                        else:
+                            messages.warning(
+                                request,
+                                "Booking was updated, but the job assignment "
+                                f"email to {assigned_employee.full_name} "
+                                "could not be sent.",
+                            )
 
                 if (
                     not reassignment_failed
@@ -2291,6 +2435,7 @@ def edit_booking(request, booking_id):
         {
             "form": form,
             "work_order_formset": work_order_formset,
+            "customer_profile_data": _booking_customer_profile_data(),
             "page_title": "Edit Booking",
             "button_text": "Update Booking",
             "is_edit": True,

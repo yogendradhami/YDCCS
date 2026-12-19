@@ -34,6 +34,22 @@ InvoiceWorkOrderFormSet = formset_factory(
 
 
 class InvoiceForm(forms.ModelForm):
+    gst_rate = forms.DecimalField(
+        label="GST rate (%)",
+        required=False,
+        min_value=Decimal("0.00"),
+        max_value=Decimal("100.00"),
+        max_digits=5,
+        decimal_places=2,
+        widget=forms.NumberInput(
+            attrs={
+                "class": "form-control",
+                "step": "0.01",
+                "min": "0",
+                "max": "100",
+            }
+        ),
+    )
     discount_type = forms.ChoiceField(
         choices=Invoice.DISCOUNT_TYPE_CHOICES,
         required=False,
@@ -77,6 +93,7 @@ class InvoiceForm(forms.ModelForm):
             "amount",
             "discount_type",
             "discount_value",
+            "gst_rate",
             "status",
             "notes",
         ]
@@ -159,8 +176,14 @@ class InvoiceForm(forms.ModelForm):
 
 
     def clean(self):
-
         cleaned_data = super().clean()
+
+        if "gst_rate" not in self.data:
+            cleaned_data["gst_rate"] = (
+                self.instance.gst_rate if self.instance.pk else Decimal("10.00")
+            )
+        elif "gst_rate" not in self.errors and cleaned_data.get("gst_rate") is None:
+            self.add_error("gst_rate", "Enter a GST rate.")
 
         if "discount_type" not in self.data or not cleaned_data.get("discount_type"):
             cleaned_data["discount_type"] = (

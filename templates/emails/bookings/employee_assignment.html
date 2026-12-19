@@ -1,0 +1,53 @@
+{% extends "emails/base.html" %}
+
+{% block preheader %}
+A new cleaning job has been assigned to you.
+{% endblock %}
+
+{% block content %}
+<div style="padding:8px 0 28px;">
+    <p style="margin:0 0 10px;font-size:12px;line-height:18px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#66736e;">
+        Job assignment
+    </p>
+
+    <h1 style="margin:0 0 18px;font-size:30px;line-height:38px;font-weight:700;color:#14211d;">
+        A new job has been assigned to you
+    </h1>
+
+    <p style="margin:0 0 24px;font-size:16px;line-height:27px;color:#4d5b56;">
+        Hi {{ employee.full_name }}, you have been assigned a cleaning job.
+        Please review the schedule and job details below.
+    </p>
+
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;background:#f3f6f4;border:1px solid #dce5e1;">
+        <tr>
+            <td style="padding:18px 20px;font-size:14px;line-height:24px;color:#243c34;">
+                <strong>Booking reference:</strong> YD-B-{{ booking.id|stringformat:"05d" }}<br>
+                <strong>Service:</strong> {{ booking.service_type }}<br>
+                <strong>Date:</strong> {{ booking.booking_date|date:"l, d F Y" }}<br>
+                <strong>Time:</strong> {{ booking.booking_time|time:"g:i A" }}<br>
+                <strong>Address:</strong> {{ booking.address }}{% if booking.suburb_postcode %}, {{ booking.suburb_postcode }}{% endif %}<br>
+                <strong>Customer:</strong> {% if customer %}{{ customer.full_name }}{% else %}Not provided{% endif %}<br>
+                <strong>Customer phone:</strong> {% if customer and customer.phone %}{{ customer.phone }}{% else %}Not provided{% endif %}
+            </td>
+        </tr>
+    </table>
+
+    {% if booking.notes %}
+        <p style="margin:0 0 24px;font-size:14px;line-height:24px;color:#4d5b56;">
+            <strong>Job notes:</strong><br>{{ booking.notes|linebreaksbr }}
+        </p>
+    {% endif %}
+
+    <p style="margin:0 0 24px;">
+        <a href="{{ job_url }}" style="display:inline-block;padding:13px 20px;border-radius:8px;background:#0f766e;color:#ffffff;font-weight:700;">
+            View job details
+        </a>
+    </p>
+
+    <p style="margin:0;font-size:14px;line-height:24px;color:#4d5b56;">
+        Kind regards,<br>
+        YD Commercial Cleaning Services
+    </p>
+</div>
+{% endblock %}

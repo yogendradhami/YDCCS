@@ -147,8 +147,10 @@ def google_callback(request):
             """
             <h2>Google connected successfully</h2>
             <p>Your Google account is connected and the credentials were saved.</p>
-            <p>Calendar synchronisation needs attention. Check the application
-            logs and retry the calendar sync; you do not need to reconnect Google.</p>
+            <p>Calendar synchronisation needs attention. If Google rejected or
+            expired the authorization, reconnect the company Google account to retry
+            syncing existing bookings.</p>
+            <a href="/google/connect/">Reconnect company Google Calendar</a><br>
             <a href="/google/reviews/">Check Reviews</a>
             """
         )
@@ -158,8 +160,9 @@ def google_callback(request):
         <h2>✅ Google connected successfully</h2>
         <p>Your Google account is connected.</p>
         <p>{synced_count} existing job(s) synced to the company calendar.</p>
-        <p>{failed_count} job(s) could not be synced. Check the application logs
-        and retry the calendar sync if needed.</p>
+        <p>{failed_count} job(s) could not be synced. If Google reported an
+        authorization error, reconnect the company Google account to retry.</p>
+        <a href="/google/connect/">Reconnect company Google Calendar</a><br>
         <a href="/google/reviews/">Check Reviews</a>
         """
     )

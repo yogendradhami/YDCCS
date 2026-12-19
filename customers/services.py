@@ -7,10 +7,61 @@ def normalize_email(email):
     return (email or "").strip().lower()
 
 
-def resolve_customer(*, user=None, email="", name="", phone="", address="", property_type="", suburb_postcode="", create=False):
+def _update_customer_details(
+    customer,
+    *,
+    name="",
+    email="",
+    phone="",
+    address="",
+    property_type="",
+    suburb_postcode="",
+    update_email=True,
+):
+    details = {
+        "full_name": name,
+        "phone": phone,
+        "address": address,
+        "property_type": property_type,
+        "suburb_postcode": suburb_postcode,
+    }
+    if update_email:
+        details["email"] = normalize_email(email)
+
+    updated_fields = []
+    for field, value in details.items():
+        value = (value or "").strip()
+        if value and getattr(customer, field) != value:
+            setattr(customer, field, value)
+            updated_fields.append(field)
+
+    if updated_fields:
+        customer.save(update_fields=[*updated_fields, "updated_at"])
+
+
+def resolve_customer(
+    *,
+    user=None,
+    email="",
+    name="",
+    phone="",
+    address="",
+    property_type="",
+    suburb_postcode="",
+    create=False,
+):
     if user is not None and getattr(user, "is_authenticated", False):
         with transaction.atomic():
             customer = Customer.objects.select_for_update().get(user=user)
+            _update_customer_details(
+                customer,
+                name=name,
+                phone=phone,
+                address=address,
+                property_type=property_type,
+                suburb_postcode=suburb_postcode,
+                update_email=False,
+            )
             return customer, False
 
     normalized_email = normalize_email(email)
@@ -26,6 +77,15 @@ def resolve_customer(*, user=None, email="", name="", phone="", address="", prop
             .first()
         )
         if customer:
+            _update_customer_details(
+                customer,
+                name=name,
+                email=normalized_email,
+                phone=phone,
+                address=address,
+                property_type=property_type,
+                suburb_postcode=suburb_postcode,
+            )
             return customer, False
 
         if not create:
